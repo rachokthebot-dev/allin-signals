@@ -7,8 +7,10 @@
   * reversal: a later opposite call on the same instrument, by the same speaker or one that
     itself clears the bar, closes the position at that episode's Monday open;
   * reaffirmation: the same speaker repeating the view extends the exit date from that Monday;
-  * stop: an adverse move of more than 2x the instrument's 3-month volatility (floor 5%)
-    closes the position at that day's close.
+  * stop: falling behind SPY by more than 2x the instrument's 3-month volatility relative to
+    SPY (floor 5%) closes the position at that day's close.
+- Construction: SPY core + tilts. The book is 100% SPY plus each position's return relative to
+  SPY times its weight, so it beats SPY exactly when the calls add value. (User decision 2026-12-02.)
 - Size: half the cap at the threshold, rising to the full cap at twice the threshold.
   Longs capped at 10%, shorts at 5%, at most 15 open positions, gross exposure <= 100%.
 - Shorts pay 1%/yr borrow. AAPL is never traded.
@@ -61,25 +63,39 @@ def _close(con, pid, date, price, reason):
 
 
 def stop_level(px, inst: str, entry_date: str) -> float:
-    """Adverse move that triggers the stop: 2x the 3-month volatility before entry, floor 5%."""
+    """Relative stop: 2x the 3-month volatility of the instrument vs SPY before entry, floor 5%."""
     d = dt.date.fromisoformat(entry_date)
-    hist = px.closes(inst, d - dt.timedelta(days=91), d)
-    sigma = float(np.log(hist).diff().std() * np.sqrt(63)) if len(hist) > 20 else 0.0
+    a = px.closes(inst, d - dt.timedelta(days=91), d)
+    b = px.closes(BENCHMARK, d - dt.timedelta(days=91), d).reindex(a.index).ffill()
+    rel = (np.log(a).diff() - np.log(b).diff()).dropna()
+    sigma = float(rel.std() * np.sqrt(63)) if len(rel) > 20 else 0.0
     return STOP_SIGMAS * max(sigma if sigma == sigma else 0.0, STOP_FLOOR)
+
+
+def relative_path(px, inst: str, start, end, entry_px: float):
+    """Position return minus SPY's over the same days (the bet each call actually makes)."""
+    path = px.closes(inst, start, end)
+    if not len(path):
+        return path
+    spy = px.closes(BENCHMARK, start, end).reindex(path.index).ffill()
+    _, spy0 = px.first_open_on_or_after(BENCHMARK, start)
+    return (path / entry_px - 1) - (spy / spy0 - 1)
 
 
 def _stops(con, book, px, as_of: dt.date):
     for p in con.execute("SELECT * FROM positions WHERE book=? AND exit_date IS NULL AND entry_px IS NOT NULL",
                          (book,)).fetchall():
         sign = 1 if p["side"] == "long" else -1
-        path = px.closes(p["instrument"], p["entry_date"], min(as_of, dt.date.fromisoformat(p["exit_due"])))
-        if not len(path):
+        rel = relative_path(px, p["instrument"], p["entry_date"],
+                            min(as_of, dt.date.fromisoformat(p["exit_due"])), p["entry_px"])
+        if not len(rel):
             continue
         lim = stop_level(px, p["instrument"], p["entry_date"])
-        hit = path[sign * (path / p["entry_px"] - 1) <= -lim]
+        hit = rel[sign * rel <= -lim]
         if len(hit):
-            _close(con, p["id"], hit.index[0].date().isoformat(), float(hit.iloc[0]),
-                   f"stop: {lim * 100:.0f}% adverse move")
+            _, c = px.close_on_or_before(p["instrument"], hit.index[0])
+            _close(con, p["id"], hit.index[0].date().isoformat(), float(c),
+                   f"stop: {lim * 100:.0f}% behind SPY")
 
 
 def _maintain(con, book, px, ep, entry: dt.date, thr: float) -> None:
@@ -173,27 +189,38 @@ def run(con, book: str, today: dt.date | None = None) -> list[int]:
 
 
 def nav(con, book: str, today: dt.date | None = None) -> pd.DataFrame:
-    """Daily NAV (starting at 1.0, no compounding) vs SPY over the same dates."""
+    """Daily value (start = 1.0, no compounding) of three things on one axis:
+    nav        = SPY core + tilts: 100% SPY plus each position's return relative to SPY x its weight
+    standalone = the positions alone, unheld capital in cash (the original construction, for comparison)
+    spy        = SPY buy and hold
+    """
     today = today or dt.date.today()
     px = market.Prices(con)
     ps = con.execute("SELECT * FROM positions WHERE book=? AND entry_px IS NOT NULL", (book,)).fetchall()
     start = BOOK_STARTS[book]
-    idx = px.closes(BENCHMARK, start, today).index
+    spy = px.closes(BENCHMARK, start, today)
+    idx = spy.index
     if not len(idx):
         return pd.DataFrame()
-    pnl = pd.Series(0.0, index=idx)
+    tilt = pd.Series(0.0, index=idx)
+    alone = pd.Series(0.0, index=idx)
     for p in ps:
         sign = 1 if p["side"] == "long" else -1
         end = p["exit_date"] or today.isoformat()
         path = px.closes(p["instrument"], p["entry_date"], end)
         if not len(path):
             continue
-        days = (path.index - path.index[0]).days / 365.25
         if p["exit_px"] is not None:
             path = path.copy()
             path.iloc[-1] = p["exit_px"]
-        r = sign * (path / p["entry_px"] - 1) - (BORROW * days if sign < 0 else 0)
-        # 0 before entry; after exit the realized return carries forward.
-        pnl += p["weight"] * r.reindex(idx).ffill().fillna(0.0)
-    spy = px.closes(BENCHMARK, start, today)
-    return pd.DataFrame({"nav": 1 + pnl, "spy": spy / spy.iloc[0]})
+        years = (path.index - path.index[0]).days / 365.25
+        borrow = BORROW * years if sign < 0 else 0
+        absolute = sign * (path / p["entry_px"] - 1) - borrow
+        sp = px.closes(BENCHMARK, p["entry_date"], end).reindex(path.index).ffill()
+        _, spy0 = px.first_open_on_or_after(BENCHMARK, p["entry_date"])
+        relative = sign * ((path / p["entry_px"] - 1) - (sp / spy0 - 1)) - borrow
+        # 0 before entry; after exit the realized result carries forward.
+        tilt += p["weight"] * relative.reindex(idx).ffill().fillna(0.0)
+        alone += p["weight"] * absolute.reindex(idx).ffill().fillna(0.0)
+    spy_n = spy / spy.iloc[0]
+    return pd.DataFrame({"nav": spy_n + tilt, "standalone": 1 + alone, "spy": spy_n})

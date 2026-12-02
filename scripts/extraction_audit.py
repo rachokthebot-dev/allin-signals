@@ -39,7 +39,7 @@ def run(url):
         if dest.exists():
             continue
         segs = con.execute("SELECT start,speaker,text FROM segments WHERE episode_id=? ORDER BY start", (ep["id"],)).fetchall()
-        body = {"model": "local", "temperature": 0.3, "max_tokens": 16000,
+        body = {"model": "local", "temperature": 0.3, "max_tokens": 4096,   # prompts are 23-28k tokens; the server context is 32k
                 "messages": [{"role": "user", "content": extract.prompt_for(segs)}],
                 "response_format": {"type": "json_schema", "json_schema": {"name": "x", "schema": extract.SCHEMA}}}
         t = time.time()

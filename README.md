@@ -23,10 +23,12 @@ the day, runs paper portfolios on the highest-scored calls, and benchmarks every
    by default). Rules:
    - **Reversal:** an opposite call by the same speaker, or one that clears the bar, closes the position.
    - **Reaffirmation:** the same speaker repeating the view extends the position.
-   - **Stop:** an adverse move of more than 2× the 3-month volatility closes it.
+   - **Stop:** falling behind SPY by more than 2× the 3-month volatility relative to SPY closes it.
    - **Limits:** long ≤ 10% and short ≤ 5% per position, ≤ 15 open. Every skipped Act call is logged with a reason.
-6. **Two portfolios**: *Since Dec 2023* (replayed week by week from the oldest episode in scope) and
-   *From Dec 4, 2026* (live from the first episode after launch).
+6. **Two portfolios, built as SPY core + tilts**: each is 100% SPY plus every open call as an over- or
+   underweight vs SPY. So a book beats SPY exactly when the calls add value. *Since Dec 2023* is replayed
+   week by week from the oldest episode in scope; *From Dec 4, 2026* is live from the first episode after
+   launch. The same positions held alone (rest in cash) are shown as "without SPY core" for comparison.
 
 ## Is there an edge? (strict Gate B, pre-registered)
 

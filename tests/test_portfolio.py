@@ -143,3 +143,17 @@ def test_book_full_is_recorded(monkeypatch):
     _opened_igv_long(con)
     portfolio.run(con, "backtest", today=dt.date(2025, 6, 1))
     assert con.execute("SELECT reason FROM skips").fetchone()[0].startswith("book full")
+
+
+def test_tilt_book_equals_spy_when_the_call_just_tracks_spy(monkeypatch):
+    con = mem_db()
+    px = FakePrices({"IGV": series("2023-01-02", "2026-12-31", 100, 150),
+                     "SPY": series("2023-01-02", "2026-12-31", 100, 150)})
+    monkeypatch.setattr(portfolio.market, "Prices", lambda con: px)
+    add_claim(con, "e1", "2025-02-07", "software_saas")
+    entry_px = float(px.by["IGV"].loc["2025-02-10", "open"])
+    con.execute("INSERT INTO positions (book,claim_id,instrument,side,weight,entry_date,entry_px,exit_due)"
+                f" VALUES ('backtest',1,'IGV','long',0.1,'2025-02-10',{entry_px},'2026-08-10')")
+    n = portfolio.nav(con, "backtest", today=dt.date(2026, 1, 1))
+    assert n["nav"].iloc[-1] == pytest.approx(n["spy"].iloc[-1], abs=1e-6)     # no edge -> exactly SPY
+    assert n["standalone"].iloc[-1] < n["spy"].iloc[-1]                        # 10% invested lags SPY

@@ -69,6 +69,7 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px;margin:6px 0}
   <nav class="muted" id="links"></nav>
   <div class="tiles" id="tiles"></div>
   <section><h2>Value vs <span id="bm"></span></h2>
+    <div class="muted">The book is 100% SPY plus each open call as an over- or underweight vs SPY, so it beats SPY exactly when the calls add value. "Without SPY core" shows the same positions held alone with the rest in cash.</div>
     <div class="legend"><span><svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="var(--s1)" stroke-width="2"/></svg>Book</span>
       <span><svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="var(--muted)" stroke-width="2"/></svg>SPY</span></div>
     <div id="nav"></div></section>
@@ -167,9 +168,11 @@ function render() {
   const navLast = B.nav.at(-1);
   $("tiles").replaceChildren();
   const wins = closed.filter(p => (p.pnl ?? 0) > 0).length;
-  [["Book return", navLast ? pct(navLast[1] - 1) : "–"], [`${D.benchmark} same period`, navLast ? pct(navLast[2] - 1) : "–"],
-   ["Open positions", open.length], ["Gross exposure", pct(open.reduce((a, p) => a + p.weight, 0), 0).replace("+", "")],
-   ["Closed: winners", closed.length ? `${wins} / ${closed.length}` : "–"]]
+  [["Book (SPY core + tilts)", navLast ? pct(navLast[1] - 1) : "–"], [`${D.benchmark} same period`, navLast ? pct(navLast[2] - 1) : "–"],
+   ["Calls added vs SPY", navLast ? pct(navLast[1] - navLast[2]).replace("%", " pts") : "–"],
+   ["Open tilts", `${open.length} · ${pct(open.reduce((a, p) => a + p.weight, 0), 0).replace("+", "")} gross`],
+   ["Closed: beat SPY", closed.length ? `${wins} / ${closed.length}` : "–"],
+   ["Without SPY core", navLast ? pct(navLast[3] - 1) : "–"]]
     .forEach(([l, v]) => { const t = h("div", {class: "tile"}, $("tiles")); h("div", {class: "label"}, t, l); h("div", {class: "value"}, t, String(v)); });
   $("nav").replaceChildren();
   if (B.nav.length) tsChart($("nav"), {lines: [{name: "Book", color: "var(--s1)", data: B.nav.map(r => [r[0], r[1]])},
@@ -182,7 +185,7 @@ function render() {
 function posTable(parent, rows, closed) {
   parent.replaceChildren(); if (!rows.length) { h("div", {class: "empty"}, parent, closed ? "None yet." : "No open positions."); return; }
   const t = h("table", {}, parent), hr = h("tr", {}, t);
-  [["Instrument"], ["Side"], ["Size", 1], ["Entry"], [closed ? "Exit" : "Due"], ["P&L", 1], ["Called by"]].forEach(([x, n]) => h("th", n ? {class: "num"} : {}, hr, x));
+  [["Instrument"], ["Side"], ["Size", 1], ["Entry"], [closed ? "Exit" : "Due"], ["vs SPY", 1], ["Called by"]].forEach(([x, n]) => h("th", n ? {class: "num"} : {}, hr, x));
   for (const p of rows) {
     const r = h("tr", {class: "row" + (p === selected ? " sel" : ""), tabindex: "0"}, t);
     h("td", {}, r, p.instrument); sideMark(h("td", {}, r), p.side); h("td", {class: "num"}, r, pct(p.weight, 0).replace("+", ""));
@@ -196,7 +199,7 @@ function detail() {
   const el = $("detail"); el.replaceChildren(); h("h2", {}, el, "How we got here");
   const p = selected; if (!p) { h("div", {class: "empty"}, el, "Select a position."); return; }
   const top = h("div", {}, el); sideMark(top, p.side); top.append(` ${p.instrument} · ${pct(p.weight, 0).replace("+", "")} of the book · `); signed(top, p.pnl);
-  top.append(p.exit_date ? ` realized (${p.exit_reason || "due"})` : " so far");
+  top.append(` vs SPY${p.exit_date ? ` realized (${p.exit_reason || "due"})` : " so far"} · ${pct(p.pnl_abs)} on its own`);
 
   const S = p.source; h("h3", {}, el, "1. The call");
   h("div", {class: "muted"}, el, `${S.episode} · ${S.published} · at ${clock(S.ts)}`);
@@ -227,7 +230,7 @@ function detail() {
   const z = p.sizing, kv2 = h("div", {class: "kv"}, el);
   [["Size", `min(cap ${pct(z.cap, 0).replace("+", "")}, cap × ${num(z.score)} ÷ (2 × ${num(z.threshold)})) = ${pct(z.weight, 1).replace("+", "")}`],
    ["Entry", `Monday open after the episode: ${p.entry_date}${p.entry_px ? " at " + num(p.entry_px) : " (pending)"}`],
-   ["Stop", `${pct(p.stop, 0).replace("+", "")} adverse move (2 × 3-month volatility, floor ${pct(D.rules.stop_floor, 0).replace("+", "")})` + (p.stop_px ? ` → ${num(p.stop_px)}` : "")],
+   ["Stop", `falling ${pct(p.stop, 0).replace("+", "")} behind SPY (2 × its 3-month volatility vs SPY, floor ${pct(D.rules.stop_floor, 0).replace("+", "")})`],
    ["Exit", `${p.exit_due} unless reversed, stopped or extended` + (p.side === "short" ? `; shorts pay ${pct(D.rules.borrow, 0).replace("+", "")}/yr borrow` : "")]]
     .forEach(([k, v]) => { h("div", {}, kv2, k); h("div", {}, kv2, v); });
 
