@@ -56,6 +56,10 @@ svg{display:block;overflow:visible} svg text{fill:var(--muted);font-size:11px;fo
 #tip .key{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:6px}
 details summary{cursor:pointer;color:var(--ink-2);font-size:14px;margin:6px 0}
 .empty{color:var(--muted);font-size:14px;padding:10px 0}
+.segbar{display:flex;gap:2px;height:28px;margin:8px 0 2px} .segbar div{border-radius:4px;font-size:12px;font-weight:600;
+  display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden;min-width:2px}
+.allocsum{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin:8px 0} .allocsum b{font-size:18px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
 #links a{color:var(--ink-2)} #links{margin:4px 0 0}
 </style>
 </head>
@@ -68,6 +72,9 @@ details summary{cursor:pointer;color:var(--ink-2);font-size:14px;margin:6px 0}
     <div class="seg" role="group" aria-label="Book" id="books"></div></div>
   <nav class="muted" id="links"></nav>
   <div class="tiles" id="tiles"></div>
+  <section><h2>Holdings now: SPY core vs calls</h2>
+    <div class="muted">Calls against SPY are funded from it: a long sells that much SPY; a short shorts the instrument and adds the same amount to SPY. Whole-market, rates and dollar calls are bets against cash, so they change total exposure (a bullish market call lifts SPY above 100%; a bearish one moves part of it to cash).</div>
+    <div id="alloc"></div></section>
   <section><h2>Value vs <span id="bm"></span></h2>
     <div class="muted">The book is 100% SPY plus each open call as an over- or underweight vs SPY, so it beats SPY exactly when the calls add value. "Without SPY core" shows the same positions held alone with the rest in cash.</div>
     <div class="legend"><span><svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="var(--s1)" stroke-width="2"/></svg>Book</span>
@@ -178,9 +185,42 @@ function render() {
   if (B.nav.length) tsChart($("nav"), {lines: [{name: "Book", color: "var(--s1)", data: B.nav.map(r => [r[0], r[1]])},
     {name: D.benchmark, color: "var(--muted)", data: B.nav.map(r => [r[0], r[2]])}], fmt: v => (v * 100 - 100).toFixed(0) + "%", label: "Book value vs SPY"});
   else h("div", {class: "empty"}, $("nav"), `This book starts with the episode of ${B.start}; no prices since then yet.`);
+  allocation($("alloc"), B.allocation);
   posTable($("open"), open, false); posTable($("closed"), closed.slice().reverse(), true);
   if (!selected || !P.includes(selected)) selected = open[0] || closed.at(-1) || null;
   detail();
+}
+function allocation(el, A) {
+  el.replaceChildren();
+  const sum = h("div", {class: "allocsum"}, el);
+  [["SPY core", A.spy, "var(--muted)"], ["Long calls", A.long, "var(--long)"], ["Short calls", -A.short, "var(--short)"],
+   ["Net exposure", A.net, null]]
+    .forEach(([l, v, c]) => { const d = h("div", {}, sum); if (c) h("span", {class: "sw", style: `background:${c}`}, d);
+      d.append(l + " "); h("b", {}, d, pct(v, 0).replace("+", "")); });
+  const scale = Math.max(A.spy + A.long, 1e-9);
+  const bar = (rows, color, label) => {
+    const wrap = h("div", {}, el); h("div", {class: "muted"}, wrap, label);
+    const b = h("div", {class: "segbar", role: "img", "aria-label": label}, wrap);
+    for (const r of rows) {
+      const w = Math.abs(r.weight) / scale * 100, c = r.kind === "core" ? "var(--muted)" : color;
+      const part = h("div", {style: `width:${w}%;background:${c};color:#ffffff`, tabindex: "0"}, b);
+      const text = `${r.holding} ${pct(Math.abs(r.weight), 0).replace("+", "")}`;
+      part.textContent = text;
+      labelChecks.push(part);                                          // measured after layout; never clipped
+      hoverable(part, ev => showTip(ev, r.holding, [[pct(r.weight, 1), r.kind === "core" ? "SPY core" : r.kind + " call", c]]));
+    }
+    h("div", {class: "muted"}, wrap, rows.map(r => `${r.holding} ${pct(Math.abs(r.weight), 1).replace("+", "")}`).join(" · "));
+  };
+  const labelChecks = [];
+  bar(A.rows.filter(r => r.weight > 0), "var(--long)", "Long side: SPY core + long calls");
+  const shorts = A.rows.filter(r => r.weight < 0);
+  if (shorts.length) bar(shorts, "var(--short)", "Short side: short calls (same scale)");
+  requestAnimationFrame(() => labelChecks.forEach(p => { if (p.scrollWidth > p.clientWidth) p.textContent = ""; }));
+  const d = h("details", {}, el); h("summary", {}, d, "Table view");
+  const t = h("table", {}, d), hr = h("tr", {}, t); [["Holding"], ["Role"], ["Weight", 1]].forEach(([x, n]) => h("th", n ? {class: "num"} : {}, hr, x));
+  for (const r of A.rows) { const tr = h("tr", {}, t); h("td", {}, tr, r.holding);
+    h("td", {}, tr, r.kind === "core" ? "SPY core (incl. whole-market calls)" : `${r.kind} call vs ${r.vs}`);
+    h("td", {class: "num"}, tr, pct(r.weight, 1)); }
 }
 function posTable(parent, rows, closed) {
   parent.replaceChildren(); if (!rows.length) { h("div", {class: "empty"}, parent, closed ? "None yet." : "No open positions."); return; }

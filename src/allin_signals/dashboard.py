@@ -48,12 +48,16 @@ def position_detail(con, px, p, today, cuts):
     if p["entry_px"]:
         borrow = BORROW * years if sign < 0 else 0
         pnl_abs = sign * (last_px / p["entry_px"] - 1) - borrow
-        _, s0 = px.first_open_on_or_after(BENCHMARK, p["entry_date"])
-        _, s1 = px.close_on_or_before(BENCHMARK, last_d)
-        pnl = sign * ((last_px / p["entry_px"] - 1) - (s1 / s0 - 1)) - borrow   # the bet: vs SPY
+        bench = p["bench"] or BENCHMARK
+        if bench == "CASH":
+            pnl = pnl_abs                                                      # the bet: vs cash
+        else:
+            _, s0 = px.first_open_on_or_after(bench, p["entry_date"])
+            _, s1 = px.close_on_or_before(bench, last_d)
+            pnl = sign * ((last_px / p["entry_px"] - 1) - (s1 / s0 - 1)) - borrow   # the bet: vs SPY
     start = dt.date.fromisoformat(p["entry_date"]) - dt.timedelta(days=90)
     path = px.closes(p["instrument"], start, min(dt.date.fromisoformat(end) + dt.timedelta(days=30), today))
-    stop = portfolio.stop_level(px, p["instrument"], p["entry_date"])
+    stop = portfolio.stop_level(px, p["instrument"], p["entry_date"], p["bench"] or BENCHMARK)
     stop_px = None            # the stop is relative to SPY, so it has no fixed price level
     related = [dict(date=r["published"], speaker=r["speaker"], direction=r["direction"], claim=r["claim"],
                     repeat=r["first_claim_id"] is not None)
@@ -73,6 +77,7 @@ def position_detail(con, px, p, today, cuts):
     theme = themes().get(c["theme"]) if c["theme"] else None
     return {
         "id": p["id"], "instrument": p["instrument"], "side": p["side"], "weight": p["weight"],
+        "bench": p["bench"] or BENCHMARK,
         "entry_date": p["entry_date"], "entry_px": p["entry_px"], "exit_due": p["exit_due"],
         "exit_date": p["exit_date"], "exit_px": p["exit_px"], "exit_reason": p["exit_reason"],
         "last_date": last_d, "last_px": last_px, "pnl": pnl, "pnl_abs": pnl_abs, "stop": stop, "stop_px": stop_px,
@@ -91,7 +96,8 @@ def position_detail(con, px, p, today, cuts):
 def book_data(con, px, book, today, cuts):
     ps = con.execute("SELECT * FROM positions WHERE book=? ORDER BY entry_date", (book,)).fetchall()
     nav = portfolio.nav(con, book, today)
-    return {"positions": [position_detail(con, px, p, today, cuts) for p in ps],
+    alloc = portfolio.allocation([p for p in ps if p["exit_date"] is None])
+    return {"positions": [position_detail(con, px, p, today, cuts) for p in ps], "allocation": alloc,
             "nav": [] if nav.empty else [[d.strftime("%Y-%m-%d"), round(float(r.nav), 4), round(float(r.spy), 4),
                                           round(float(r.standalone), 4)]
                                          for d, r in list(nav.iloc[::3].iterrows()) + [(nav.index[-1], nav.iloc[-1])]],

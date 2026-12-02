@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS positions (
     exit_due TEXT NOT NULL,
     exit_date TEXT, exit_px REAL,
     exit_reason TEXT,              -- due | reversed: ... | stop: ...
+    bench TEXT,                    -- SPY (a tilt vs SPY) or CASH (market-timing / rates / dollar call)
     note TEXT,                     -- extensions
     UNIQUE (book, claim_id)
 );
@@ -120,7 +121,7 @@ def connect() -> sqlite3.Connection:
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
     have = {r[1] for r in con.execute("PRAGMA table_info(positions)")}
-    for col in ("exit_reason", "note"):                 # migrate older databases
+    for col in ("exit_reason", "note", "bench"):        # migrate older databases
         if col not in have:
             con.execute(f"ALTER TABLE positions ADD COLUMN {col} TEXT")
     if "ex_ante_why" not in {r[1] for r in con.execute("PRAGMA table_info(claims)")}:

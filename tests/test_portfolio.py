@@ -157,3 +157,35 @@ def test_tilt_book_equals_spy_when_the_call_just_tracks_spy(monkeypatch):
     n = portfolio.nav(con, "backtest", today=dt.date(2026, 1, 1))
     assert n["nav"].iloc[-1] == pytest.approx(n["spy"].iloc[-1], abs=1e-6)     # no edge -> exactly SPY
     assert n["standalone"].iloc[-1] < n["spy"].iloc[-1]                        # 10% invested lags SPY
+
+
+def test_allocation_nets_to_100_percent():
+    P = lambda i, w, side, bench="SPY": {"instrument": i, "weight": w, "side": side, "bench": bench}
+    a = portfolio.allocation([P("IGV", 0.10, "long"), P("QQQ", 0.05, "long"), P("TLT", 0.05, "short")])
+    assert a["spy"] == pytest.approx(0.90)                       # 100 - 15 long + 5 short
+    assert a["net"] == pytest.approx(1.0)
+    assert [r["holding"] for r in a["rows"]] == ["SPY (core)", "IGV", "QQQ", "TLT"]
+    assert portfolio.allocation([])["spy"] == 1.0
+
+
+def test_cash_benchmark_calls_change_total_exposure():
+    P = lambda i, w, side, bench: {"instrument": i, "weight": w, "side": side, "bench": bench}
+    bull = portfolio.allocation([P("SPY", 0.08, "long", "CASH")])
+    assert bull["spy"] == pytest.approx(1.08) and len(bull["rows"]) == 1      # merged into the core
+    bear = portfolio.allocation([P("SPY", 0.05, "short", "CASH")])
+    assert bear["spy"] == pytest.approx(0.95) and bear["net"] == pytest.approx(0.95)
+    rates = portfolio.allocation([P("TLT", 0.05, "long", "CASH")])
+    assert rates["spy"] == pytest.approx(1.0) and rates["net"] == pytest.approx(1.05)
+
+
+def test_cash_benchmark_position_counts_its_absolute_return(monkeypatch):
+    con = mem_db()
+    px = FakePrices({"SPY": series("2023-01-02", "2026-12-31", 100, 150)})
+    monkeypatch.setattr(portfolio.market, "Prices", lambda con: px)
+    add_claim(con, "e1", "2025-02-07", "broad_us_market")
+    e0 = float(px.by["SPY"].loc["2025-02-10", "open"])
+    con.execute("INSERT INTO positions (book,claim_id,instrument,side,weight,entry_date,entry_px,exit_due,bench)"
+                f" VALUES ('backtest',1,'SPY','long',0.1,'2025-02-10',{e0},'2026-08-10','CASH')")
+    n = portfolio.nav(con, "backtest", today=dt.date(2026, 1, 1))
+    gain = float(px.by["SPY"].loc[:"2026-01-01", "close"].iloc[-1]) / e0 - 1
+    assert n["nav"].iloc[-1] - n["spy"].iloc[-1] == pytest.approx(0.1 * gain, abs=1e-6)   # 110% in SPY

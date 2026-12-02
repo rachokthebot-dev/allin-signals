@@ -29,6 +29,9 @@ the day, runs paper portfolios on the highest-scored calls, and benchmarks every
    underweight vs SPY. So a book beats SPY exactly when the calls add value. *Since Dec 2023* is replayed
    week by week from the oldest episode in scope; *From Dec 4, 2026* is live from the first episode after
    launch. The same positions held alone (rest in cash) are shown as "without SPY core" for comparison.
+   Whole-market, rates and dollar calls are bets against cash, so they change total exposure instead
+   (a bullish market call lifts SPY above 100%). The dashboard shows the live split: SPY core, long
+   calls, short calls, net exposure.
 
 ## Is there an edge? (strict Gate B, pre-registered)
 

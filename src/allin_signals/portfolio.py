@@ -57,45 +57,57 @@ def _close_due(con, book, px, as_of: dt.date):
             _close(con, p["id"], d.date().isoformat(), c, "due")
 
 
+def bench_for(claim, inst: str) -> str:
+    """Theme ETF calls use the theme's benchmark (CASH for whole-market, rates and dollar calls);
+    ticker calls and anything else are bets against SPY."""
+    if claim["theme"] and themes()[claim["theme"]]["etf"] == inst:
+        return themes()[claim["theme"]]["benchmark"]
+    return BENCHMARK
+
+
 def _close(con, pid, date, price, reason):
     con.execute("UPDATE positions SET exit_date=?, exit_px=?, exit_reason=? WHERE id=?",
                 (date, price, reason, pid))
 
 
-def stop_level(px, inst: str, entry_date: str) -> float:
-    """Relative stop: 2x the 3-month volatility of the instrument vs SPY before entry, floor 5%."""
+def stop_level(px, inst: str, entry_date: str, bench: str = BENCHMARK) -> float:
+    """2x the 3-month volatility of the instrument vs its benchmark before entry, floor 5%."""
     d = dt.date.fromisoformat(entry_date)
     a = px.closes(inst, d - dt.timedelta(days=91), d)
-    b = px.closes(BENCHMARK, d - dt.timedelta(days=91), d).reindex(a.index).ffill()
-    rel = (np.log(a).diff() - np.log(b).diff()).dropna()
-    sigma = float(rel.std() * np.sqrt(63)) if len(rel) > 20 else 0.0
+    r = np.log(a).diff()
+    if bench != "CASH":
+        b = px.closes(bench, d - dt.timedelta(days=91), d).reindex(a.index).ffill()
+        r = r - np.log(b).diff()
+    r = r.dropna()
+    sigma = float(r.std() * np.sqrt(63)) if len(r) > 20 else 0.0
     return STOP_SIGMAS * max(sigma if sigma == sigma else 0.0, STOP_FLOOR)
 
 
-def relative_path(px, inst: str, start, end, entry_px: float):
-    """Position return minus SPY's over the same days (the bet each call actually makes)."""
+def relative_path(px, inst: str, start, end, entry_px: float, bench: str = BENCHMARK):
+    """Position return minus its benchmark's over the same days (the bet each call actually makes)."""
     path = px.closes(inst, start, end)
-    if not len(path):
-        return path
-    spy = px.closes(BENCHMARK, start, end).reindex(path.index).ffill()
-    _, spy0 = px.first_open_on_or_after(BENCHMARK, start)
-    return (path / entry_px - 1) - (spy / spy0 - 1)
+    if not len(path) or bench == "CASH":
+        return path / entry_px - 1 if len(path) else path
+    b = px.closes(bench, start, end).reindex(path.index).ffill()
+    _, b0 = px.first_open_on_or_after(bench, start)
+    return (path / entry_px - 1) - (b / b0 - 1)
 
 
 def _stops(con, book, px, as_of: dt.date):
     for p in con.execute("SELECT * FROM positions WHERE book=? AND exit_date IS NULL AND entry_px IS NOT NULL",
                          (book,)).fetchall():
         sign = 1 if p["side"] == "long" else -1
+        bench = p["bench"] or BENCHMARK
         rel = relative_path(px, p["instrument"], p["entry_date"],
-                            min(as_of, dt.date.fromisoformat(p["exit_due"])), p["entry_px"])
+                            min(as_of, dt.date.fromisoformat(p["exit_due"])), p["entry_px"], bench)
         if not len(rel):
             continue
-        lim = stop_level(px, p["instrument"], p["entry_date"])
+        lim = stop_level(px, p["instrument"], p["entry_date"], bench)
         hit = rel[sign * rel <= -lim]
         if len(hit):
             _, c = px.close_on_or_before(p["instrument"], hit.index[0])
             _close(con, p["id"], hit.index[0].date().isoformat(), float(c),
-                   f"stop: {lim * 100:.0f}% behind SPY")
+                   f"stop: {lim * 100:.0f}% {'adverse move' if bench == 'CASH' else 'behind SPY'}")
 
 
 def _maintain(con, book, px, ep, entry: dt.date, thr: float) -> None:
@@ -174,10 +186,10 @@ def run(con, book: str, today: dt.date | None = None) -> list[int]:
             taken[inst] = c["direction"]
             hold = c["horizon_months"] if c["horizon_months"] != 12 else DEFAULT_HOLD_MONTHS
             cur = con.execute(
-                "INSERT OR IGNORE INTO positions (book,claim_id,instrument,side,weight,entry_date,exit_due)"
-                " VALUES (?,?,?,?,?,?,?)",
+                "INSERT OR IGNORE INTO positions (book,claim_id,instrument,side,weight,entry_date,exit_due,bench)"
+                " VALUES (?,?,?,?,?,?,?,?)",
                 (book, c["id"], inst, c["direction"], round(w, 4), entry.isoformat(),
-                 market.add_months(entry, hold).isoformat()))
+                 market.add_months(entry, hold).isoformat(), bench_for(c, inst)))
             if cur.rowcount:
                 opened.append(cur.lastrowid)
         _fill_entries(con, book, px)
@@ -216,11 +228,41 @@ def nav(con, book: str, today: dt.date | None = None) -> pd.DataFrame:
         years = (path.index - path.index[0]).days / 365.25
         borrow = BORROW * years if sign < 0 else 0
         absolute = sign * (path / p["entry_px"] - 1) - borrow
-        sp = px.closes(BENCHMARK, p["entry_date"], end).reindex(path.index).ffill()
-        _, spy0 = px.first_open_on_or_after(BENCHMARK, p["entry_date"])
-        relative = sign * ((path / p["entry_px"] - 1) - (sp / spy0 - 1)) - borrow
+        bench = p["bench"] or BENCHMARK
+        if bench == "CASH":                   # market-timing / rates / dollar call: a bet against cash
+            relative = absolute
+        else:
+            sp = px.closes(bench, p["entry_date"], end).reindex(path.index).ffill()
+            _, b0 = px.first_open_on_or_after(bench, p["entry_date"])
+            relative = sign * ((path / p["entry_px"] - 1) - (sp / b0 - 1)) - borrow
         # 0 before entry; after exit the realized result carries forward.
         tilt += p["weight"] * relative.reindex(idx).ffill().fillna(0.0)
         alone += p["weight"] * absolute.reindex(idx).ffill().fillna(0.0)
     spy_n = spy / spy.iloc[0]
     return pd.DataFrame({"nav": spy_n + tilt, "standalone": 1 + alone, "spy": spy_n})
+
+
+def allocation(positions) -> dict:
+    """Holdings implied by SPY core + tilts.
+    - Calls against SPY: a long is funded by selling SPY; a short shorts the instrument and adds the
+      same amount to SPY (so the bet is purely relative).
+    - Calls against cash (whole market, rates, dollar): added on top. A bullish SPY call lifts SPY
+      above 100%; a bearish one moves part of SPY to cash; TLT/UUP longs add exposure.
+    Net = 100% + the cash-benchmark calls' net."""
+    spy, rows = 1.0, []
+    for p in positions:
+        w, cash = p["weight"], (p["bench"] if "bench" in p.keys() else None) == "CASH"
+        sgn = 1 if p["side"] == "long" else -1
+        if p["instrument"] == BENCHMARK:
+            spy += sgn * w                    # a call on SPY itself just changes the core
+            continue
+        if not cash:
+            spy -= sgn * w                    # funded from (long) or parked in (short) SPY
+        rows.append({"holding": p["instrument"], "weight": sgn * w, "kind": p["side"],
+                     "vs": "cash" if cash else "SPY"})
+    rows.sort(key=lambda r: (r["weight"] < 0, -abs(r["weight"])))
+    rows.insert(0, {"holding": BENCHMARK + " (core)", "weight": spy, "kind": "core", "vs": ""})
+    longs = sum(r["weight"] for r in rows[1:] if r["weight"] > 0)
+    shorts = -sum(r["weight"] for r in rows[1:] if r["weight"] < 0)
+    return {"rows": rows, "spy": spy, "long": longs, "short": shorts, "net": spy + longs - shorts,
+            "cash": max(0.0, 1.0 - spy - longs + shorts) if spy < 1 else 0.0}

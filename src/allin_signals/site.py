@@ -57,10 +57,13 @@ def vs_spy(px, p):
     if not (p["entry_px"] and p["exit_px"]):
         return None
     sign = 1 if p["side"] == "long" else -1
+    years = (dt.date.fromisoformat(p["exit_date"]) - dt.date.fromisoformat(p["entry_date"])).days / 365.25
+    borrow = 0.01 * years if sign < 0 else 0
+    if (p["bench"] or "SPY") == "CASH":
+        return sign * (p["exit_px"] / p["entry_px"] - 1) - borrow
     _, s0 = px.first_open_on_or_after("SPY", p["entry_date"])
     _, s1 = px.close_on_or_before("SPY", p["exit_date"])
-    years = (dt.date.fromisoformat(p["exit_date"]) - dt.date.fromisoformat(p["entry_date"])).days / 365.25
-    return sign * ((p["exit_px"] / p["entry_px"] - 1) - (s1 / s0 - 1)) - (0.01 * years if sign < 0 else 0)
+    return sign * ((p["exit_px"] / p["entry_px"] - 1) - (s1 / s0 - 1)) - borrow
 
 
 def score_txt(x):
@@ -111,18 +114,23 @@ def weekly_page(con, ep, prev_ep, next_ep, cuts, px, gate):
         for p in closed:
             r = vs_spy(px, p)
             acts.append(f"<li>Closed {side(p['side'])} <b>{e(p['instrument'])}</b> on {e(p['exit_date'])} "
-                        f"({e(p['exit_reason'] or 'due')}): <span class='{'pos' if (r or 0) >= 0 else 'neg'}'>{pct(r)}</span> vs SPY</li>")
+                        f"({e(p['exit_reason'] or 'due')}): <span class='{'pos' if (r or 0) >= 0 else 'neg'}'>{pct(r)}</span> vs {'cash' if p['bench'] == 'CASH' else 'SPY'}</li>")
         acts += [f"<li>Extended {side(p['side'])} <b>{e(p['instrument'])}</b> to {e(p['exit_due'])} (same speaker reaffirmed)</li>"
                  for p in extended]
         acts += [f"<li>Not taken: {side(k['direction'])} {e(k['speaker'])}'s Act call: {e(k['reason'])}</li>"
                  for k in con.execute("SELECT s.reason, c.direction, c.speaker FROM skips s JOIN claims c ON c.id=s.claim_id"
                                       " WHERE s.book=? AND c.episode_id=?", (b, ep["id"]))]
-        hold = "".join(f"<tr><td>{e(p['instrument'])}</td><td>{side(p['side'])}</td><td class='num'>{p['weight'] * 100:.0f}%</td>"
-                       f"<td>{e(p['entry_date'])}</td><td>{e(p['exit_due'])}</td></tr>" for p in holding)
+        a = portfolio.allocation(holding)
+        hold = (f"<tr><td><b>SPY (core)</b></td><td>core</td><td class='num'><b>{a['spy'] * 100:.0f}%</b></td><td></td><td></td></tr>"
+                + "".join(f"<tr><td>{e(p['instrument'])}</td><td>{side(p['side'])}</td>"
+                          f"<td class='num'>{'' if p['side'] == 'long' else '−'}{p['weight'] * 100:.0f}%</td>"
+                          f"<td>{e(p['entry_date'])}</td><td>{e(p['exit_due'])}</td></tr>" for p in holding))
+        split = (f"<div class='muted'>Split: SPY core {a['spy'] * 100:.0f}% · long calls {a['long'] * 100:.0f}% · "
+                 f"short calls −{a['short'] * 100:.0f}% · net {a['net'] * 100:.0f}%</div>")
         books.append(f"<section><h2>{e(dashboard.BOOK_LABELS[b])}</h2><div class='muted'>SPY core + tilts: each position "
                      f"is an over- or underweight vs SPY.</div>"
                      f"<ul>{''.join(acts) or '<li>No changes this week.</li>'}</ul>"
-                     f"<div class='muted'>Holdings during the week of {monday}:</div>"
+                     f"<div class='muted'>Holdings during the week of {monday}:</div>{split}"
                      f"<table><tr><th>Instrument</th><th>Side</th><th>Size</th><th>Entered</th><th>Due</th></tr>{hold}</table></section>")
     notes = con.execute("SELECT * FROM notes WHERE episode_id=? ORDER BY kind, ts", (ep["id"],)).fetchall()
     take = "".join(f"<li>{e(n['text'])} <span class='muted'>— {e(n['speaker'])} {clock(n['ts'])}</span></li>"
