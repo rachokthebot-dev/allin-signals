@@ -8,6 +8,9 @@ from . import db, feed
 from .config import ANALYSIS_START, CONFIG, DATA, TRAIN_END
 
 
+SITE_URL = "https://rachokthebot-dev.github.io/allin-signals/"
+
+
 def pilot_ids() -> list[str]:
     return [l.strip() for l in (CONFIG / "pilot.txt").read_text().splitlines()
             if l.strip() and not l.startswith("#")]
@@ -194,17 +197,16 @@ def cmd_alert(args):
         if ep["status"] == "transcribed":
             print(f"   {extract.run(con, ep)} calls extracted", flush=True)
     cmd_score(argparse.Namespace(tune=False))
-    portfolio.run(con, "live")
-    portfolio.run(con, "backtest")
+    for b in ("inception", "live"):
+        portfolio.run(con, b)
     today = dt.date.today()
     subject, _ = report.build(con, today)
     res = mailer.send(subject, DATA / "reports" / f"{today.isoformat()}.html")
     print("email:", res)
-    sms = report.imessage_summary(con, today)
+    latest = max(e["published"] for e in eps)
+    cmd_site(argparse.Namespace(publish=True, message=f"Week of {latest}: {len(eps)} new episode(s)"))
+    sms = report.imessage_summary(con, today) + f"\nDashboard: {SITE_URL}\nThis week: {SITE_URL}weeks/{latest}.html"
     print("imessage:", mailer.imessage(sms))
-    from . import dashboard
-    dash = dashboard.build(con, today)
-    print("dashboard:", dash, mailer.imessage_file(dash))
     if res.get("sent"):
         con.executemany("INSERT OR IGNORE INTO alerts VALUES (?,?)",
                         [(e["id"], dt.datetime.now().isoformat(timespec="minutes")) for e in eps])
@@ -260,21 +262,21 @@ def cmd_gate(args):
 
 def cmd_monitor(args):
     """Monthly forward test + scorecard email; switches the advice mode by rule."""
-    from . import dashboard, mailer, monitor, portfolio
+    from . import mailer, monitor, portfolio
     con = db.connect()
     cmd_score(argparse.Namespace(tune=False))
-    portfolio.run(con, "live")
-    portfolio.run(con, "backtest")
+    for b in ("inception", "live"):
+        portfolio.run(con, b)
     e = monitor.run(con)
     print(json.dumps(e, indent=1))
-    dash = dashboard.build(con)
+    cmd_site(argparse.Namespace(publish=True, message=f"Monthly forward test {e['date']}"))
     page = DATA / "reports" / f"monitor-{e['date']}.html"
     rows = "".join(f"<tr><td>{k}</td><td>{v if not isinstance(v, float) else round(v, 4)}</td></tr>" for k, v in e.items())
     page.write_text(f"<h2>All-In signals: monthly forward test</h2><p>Mode: <b>{'trade suggestions' if e['mode_after'] else 'ideas only'}</b>"
-                    f" ({e['why']}).</p><table>{rows}</table><p>The dashboard file follows by iMessage.</p>")
+                    f" ({e['why']}).</p><table>{rows}</table><p>Dashboard: <a href='{SITE_URL}'>{SITE_URL}</a></p>")
     print("email:", mailer.send(f"All-In signals monthly: {'trades' if e['mode_after'] else 'ideas only'} · "
                                 f"{e.get('n_matured', 0)} forward calls matured", page))
-    print("dashboard:", mailer.imessage_file(dash))
+
 
 
 def cmd_site(args):
