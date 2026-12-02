@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All-In signals: evidence report</title>
+<style>
+.viz-root{color-scheme:light;
+  --surface-1:#fcfcfb;--page:#f9f9f7;--ink:#0b0b0b;--ink-2:#52514e;--muted:#898781;
+  --grid:#e1e0d9;--axis:#c3c2b7;--ring:rgba(11,11,11,.10);
+  --long:#2a78d6;--short:#eb6834;--s1:#2a78d6;--s2:#eb6834;--mid:#f0efec;--neg:#e34948;
+  --good:#0ca30c;--warning:#fab219;--critical:#d03b3b;--good-text:#006300}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;
+  --surface-1:#1a1a19;--page:#0d0d0d;--ink:#f0efec;--ink-2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;
+  --ring:rgba(255,255,255,.10);--long:#3987e5;--short:#d95926;--s1:#3987e5;--s2:#d95926;--mid:#383835;
+  --neg:#e66767;--good-text:#0ca30c}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;
+  --surface-1:#1a1a19;--page:#0d0d0d;--ink:#f0efec;--ink-2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;
+  --ring:rgba(255,255,255,.10);--long:#3987e5;--short:#d95926;--s1:#3987e5;--s2:#d95926;--mid:#383835;
+  --neg:#e66767;--good-text:#0ca30c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page)}
+.viz-root{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--page);
+  max-width:1060px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px;font-weight:650} h2{font-size:19px;margin:0 0 4px;font-weight:620}
+.sub{color:var(--ink-2);font-size:14px} .muted{color:var(--muted);font-size:13px}
+section{background:var(--surface-1);border:1px solid var(--ring);border-radius:12px;padding:20px;margin:18px 0}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.tile{background:var(--surface-1);border:1px solid var(--ring);border-radius:10px;padding:12px 16px;min-width:150px}
+.tile .label{color:var(--ink-2);font-size:13px} .tile .value{font-size:28px;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;
+  border:1px solid var(--ring);white-space:nowrap}
+.chip .dot{width:9px;height:9px;border-radius:50%}
+.why{color:var(--ink-2);font-size:14px;margin:6px 0 12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.card{border:1px solid var(--ring);border-radius:10px;padding:10px 12px}
+.card h3{font-size:14px;margin:0;font-weight:600} .card .muted{font-size:12px}
+svg{display:block;overflow:visible} svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin:6px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--grid)} th{color:var(--ink-2);font-weight:600}
+td.num,th.num{text-align:right}
+details{margin-top:10px} summary{cursor:pointer;color:var(--ink-2);font-size:13px}
+#tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--ring);border-radius:8px;
+  padding:8px 10px;font-size:13px;max-width:340px;box-shadow:0 4px 18px rgba(0,0,0,.12);display:none;z-index:9}
+#tip .v{font-weight:650;color:var(--ink)} #tip .k{color:var(--ink-2)}
+#tip .key{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:6px}
+.heat td{text-align:center} .heat td.rowh{text-align:left;font-weight:600}
+.heat .cell{border-radius:6px;padding:6px 4px} .heat .thin{color:var(--muted)}
+.mark{cursor:default} .mark:hover,.mark:focus{opacity:.8;outline:none}
+</style>
+</head>
+<body>
+<div class="viz-root" id="root">
+  <h1>Does All-In spot market moves early?</h1>
+  <div class="sub" id="scope"></div>
+  <div class="tiles" id="tiles"></div>
+  <section><h2>Verdicts at a glance</h2>
+    <div class="muted">Fixed rule, matured calls only: a permutation test of mean excess return (annualized, vs each call's benchmark). p &lt; 0.10 in the assumed direction = supports; against it = contradicts; otherwise inconclusive.</div>
+    <table id="summary"></table></section>
+  <section id="s-timelines"><h2>1. Timelines: calls against the market</h2>
+    <div class="why">Each line is the theme's ETF relative to SPY (100 = Dec 2023; for whole-market and rates themes, the ETF's own price). Markers are calls on the day they were made. If calls lead, longs cluster at lows before the line rises and shorts at highs before it falls.</div>
+    <div class="legend"><span><svg width="12" height="12"><path d="M6 1 L11 11 L1 11 Z" fill="var(--long)"/></svg>Long call</span>
+      <span><svg width="12" height="12"><path d="M1 1 L11 1 L6 11 Z" fill="var(--short)"/></svg>Short call</span>
+      <span><svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="var(--muted)" stroke-width="2"/></svg>Relative price</span></div>
+    <div class="grid2" id="timelines"></div></section>
+  <section id="s-gate"><h2>2. Do our on-the-day scores pick the winners? (Gate B)</h2><div id="gate"></div></section>
+  <section id="s-saas"><h2>3. The story you remember: SaaS, 2026</h2>
+    <div class="why">Every 2026 software call, scored the same way as every other call. Excess return vs SPY so far (✓ = horizon complete).</div>
+    <table id="saas"></table></section>
+  <section id="s-contr"><h2>4. Contrarian calls vs going with the trend</h2><div id="contr"></div></section>
+  <section id="s-react"><h2>5. Consensus vs dissent among the hosts</h2><div id="react"></div></section>
+  <section id="s-conv"><h2>6. Does conviction matter?</h2><div id="conv"></div></section>
+  <section id="s-grid"><h2>7. Who is good at what?</h2><div id="grid"></div></section>
+  <section id="s-att"><h2>8. Do they notice topics before the public?</h2><div id="att"></div></section>
+  <section id="s-stab"><h2>9. Is the edge stable over time?</h2><div id="stab"></div></section>
+  <p class="muted">Paper analysis only, not investment advice. Calls extracted by Claude from Whisper transcripts with speaker labels; prices from Yahoo (adjusted); attention from Wikipedia pageviews.</p>
+</div>
+<div id="tip" role="status"></div>
+<script>
+const D = /*DATA*/null;
+if (location.hash === "#light" || location.hash === "#dark") document.documentElement.dataset.theme = location.hash.slice(1);
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const pct = (x, d = 1) => { if (x == null) return "–"; const r = (x * 100).toFixed(d);
+  return +r === 0 ? (0).toFixed(d) + "%" : (x > 0 ? "+" : "") + r + "%"; };
+const pct0 = x => x == null ? "–" : Math.round(x * 100) + "%";
+function h(tag, attrs = {}, parent, text) {
+  const e = tag.startsWith("svg:") ? document.createElementNS(NS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const VERDICT = {supports: ["var(--good)", "✓ Supports"], contradicts: ["var(--critical)", "✕ Contradicts"],
+                 inconclusive: ["var(--warning)", "? Inconclusive"]};
+function chip(v, parent) {
+  const [c, label] = VERDICT[v] || VERDICT.inconclusive;
+  const s = h("span", {class: "chip"}, parent);
+  h("span", {class: "dot", style: `background:${c}`}, s);
+  h("span", {}, s, label);
+  return s;
+}
+// tooltip: rows = [[value, label, color?], ...]; all text via textContent
+const tip = $("tip");
+function showTip(ev, title, rows) {
+  tip.replaceChildren();
+  if (title) h("div", {class: "k"}, tip, title);
+  for (const [v, k, c] of rows) {
+    const r = h("div", {}, tip);
+    if (c) h("span", {class: "key", style: `background:${c}`}, r);
+    h("span", {class: "v"}, r, v); if (k) h("span", {class: "k"}, r, "  " + k);
+  }
+  tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => tip.style.display = "none";
+function hoverable(el, fn) {
+  el.setAttribute("tabindex", "0"); el.classList.add("mark");
+  el.addEventListener("pointermove", fn); el.addEventListener("pointerleave", hideTip);
+  el.addEventListener("focus", e => { const r = el.getBoundingClientRect(); fn({clientX: r.right, clientY: r.top}); });
+  el.addEventListener("blur", hideTip);
+}
+function niceTicks(lo, hi, n = 4) {
+  const span = hi - lo || 1, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function table(parent, head, rows) {
+  const t = h("table", {}, parent), tr = h("tr", {}, t);
+  head.forEach(([x, num]) => h("th", num ? {class: "num"} : {}, tr, x));
+  rows.forEach(r => { const row = h("tr", {}, t); r.forEach((c, i) => h("td", head[i][1] ? {class: "num"} : {}, row, c)); });
+  return t;
+}
+function details(parent, label, head, rows) {
+  const d = h("details", {}, parent); h("summary", {}, d, label); table(d, head, rows);
+}
+
+// ---- timeline small multiple
+function timeline(parent, T) {
+  const card = h("div", {class: "card"}, parent);
+  h("h3", {}, card, `${T.theme.replaceAll("_", " ")} · ${T.etf}${T.bench === "CASH" ? "" : " vs SPY"}`);
+  h("div", {class: "muted"}, card, `${T.n_long} long · ${T.n_short} short calls`);
+  const W = 300, H = 150, m = {l: 34, r: 8, t: 10, b: 20};
+  const svg = h("svg:svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img",
+    "aria-label": `${T.etf} relative price with ${T.calls.length} calls`}, card);
+  const xs = T.line.map(p => +new Date(p[0])), ys = T.line.map(p => p[1]).concat(T.calls.map(c => c.y));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys);
+  const X = t => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - lo) / (hi - lo || 1) * (H - m.t - m.b);
+  niceTicks(lo, hi, 3).forEach(v => { h("svg:line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)", "stroke-width": 1}, svg);
+    h("svg:text", {x: m.l - 4, y: Y(v) + 3, "text-anchor": "end"}, svg, v); });
+  const years = [...new Set(T.line.map(p => p[0].slice(0, 4)))];
+  years.forEach(yr => { const t = +new Date(yr + "-01-01"); if (t >= x0) h("svg:text", {x: X(t), y: H - 4, "text-anchor": "middle"}, svg, yr); });
+  h("svg:path", {d: "M" + T.line.map(p => `${X(+new Date(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("L"),
+    fill: "none", stroke: "var(--muted)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}, svg);
+  // crosshair over the line
+  const cross = h("svg:line", {y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden"}, svg);
+  const hit = h("svg:rect", {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent"}, svg);
+  hit.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), t = x0 + ((ev.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (x1 - x0);
+    let best = T.line[0]; for (const p of T.line) if (Math.abs(+new Date(p[0]) - t) < Math.abs(+new Date(best[0]) - t)) best = p;
+    cross.setAttribute("x1", X(+new Date(best[0]))); cross.setAttribute("x2", X(+new Date(best[0]))); cross.setAttribute("visibility", "visible");
+    showTip(ev, best[0], [[best[1].toFixed(1), T.bench === "CASH" ? "price index" : "relative to SPY", "var(--muted)"]]);
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  for (const c of T.calls) {
+    const cx = X(+new Date(c.date)), cy = Y(c.y), s = 6, col = c.dir === "long" ? "var(--long)" : "var(--short)";
+    const g = h("svg:g", {"aria-label": `${c.date} ${c.speaker} ${c.dir}`}, svg);
+    const d = c.dir === "long" ? `M${cx},${cy - s} L${cx + s},${cy + s * .8} L${cx - s},${cy + s * .8} Z`
+                               : `M${cx - s},${cy - s * .8} L${cx + s},${cy - s * .8} L${cx},${cy + s} Z`;
+    h("svg:path", {d, fill: col, stroke: "var(--surface-1)", "stroke-width": 2, "stroke-linejoin": "round"}, g);
+    h("svg:circle", {cx, cy, r: 12, fill: "transparent"}, g);
+    hoverable(g, ev => showTip(ev, `${c.date} · ${c.speaker}`, [
+      [c.dir.toUpperCase() + (c.conviction === 3 ? " · strong conviction" : ""), "", col],
+      [c.claim, ""], [pct(c.excess / 100), c.matured ? "vs benchmark, horizon complete" : "vs benchmark so far"]]));
+  }
+  details(card, "Table view", [["Date"], ["Speaker"], ["Dir"], ["Excess", 1], ["Call"]],
+    T.calls.map(c => [c.date, c.speaker, c.dir, pct(c.excess / 100) + (c.matured ? " ✓" : ""), c.claim]));
+}
+
+// ---- columns (single or grouped series), one axis, zero baseline
+function columns(parent, cats, series, opts = {}) {
+  const W = opts.width || 560, H = 220, m = {l: 44, r: 10, t: 16, b: 44};
+  const vals = series.flatMap(s => s.values).filter(v => v != null).concat([0, opts.threshold ?? 0]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), ticks = niceTicks(lo, hi, 4);
+  // headroom on both sides so tip labels never collide with category labels or the plot edge
+  const pad = (hi - lo || 1) * 0.12;
+  const y0 = Math.min(ticks[0], lo < 0 ? lo - pad : 0), y1 = Math.max(hi + pad, ticks.at(-1));
+  const Y = v => H - m.b - (v - y0) / (y1 - y0 || 1) * (H - m.t - m.b);
+  const svg = h("svg:svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", style: `max-width:${W}px`, role: "img", "aria-label": opts.label || ""}, parent);
+  ticks.forEach(v => { h("svg:line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1}, svg);
+    h("svg:text", {x: m.l - 6, y: Y(v) + 3, "text-anchor": "end"}, svg, opts.fmt ? opts.fmt(v) : v); });
+  if (opts.threshold != null) {
+    h("svg:line", {x1: m.l, x2: W - m.r, y1: Y(opts.threshold), y2: Y(opts.threshold), stroke: "var(--ink-2)", "stroke-width": 1}, svg);
+    h("svg:text", {x: m.l + 4, y: Y(opts.threshold) - 4, "text-anchor": "start", style: "fill:var(--ink-2)"}, svg, opts.thresholdLabel);
+  }
+  const band = (W - m.l - m.r) / cats.length, bw = Math.min(24, (band * .7) / series.length);
+  cats.forEach((cat, i) => {
+    const cx = m.l + band * (i + .5);
+    h("svg:text", {x: cx, y: H - m.b + 16, "text-anchor": "middle", style: "fill:var(--ink-2)"}, svg, cat);
+    if (opts.sub) h("svg:text", {x: cx, y: H - m.b + 30, "text-anchor": "middle"}, svg, opts.sub[i]);
+    series.forEach((s, j) => {
+      const v = s.values[i]; if (v == null) return;
+      const x = cx - (series.length * bw + (series.length - 1) * 2) / 2 + j * (bw + 2);
+      const top = Y(Math.max(v, 0)), bot = Y(Math.min(v, 0)), r = Math.min(4, Math.abs(bot - top) / 2);
+      const d = v >= 0 ? `M${x},${bot} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${bot} Z`
+                       : `M${x},${top} V${bot - r} Q${x},${bot} ${x + r},${bot} H${x + bw - r} Q${x + bw},${bot} ${x + bw},${bot - r} V${top} Z`;
+      const g = h("svg:g", {}, svg);
+      h("svg:path", {d, fill: s.color}, g);
+      h("svg:rect", {x: x - 4, y: m.t, width: bw + 8, height: H - m.t - m.b, fill: "transparent"}, g);
+      if (opts.labels !== false) h("svg:text", {x: x + bw / 2, y: v >= 0 ? top - 4 : bot + 12, "text-anchor": "middle", style: "fill:var(--ink)"}, svg, opts.fmt(v));
+      hoverable(g, ev => showTip(ev, cat, [[opts.fmt(v), s.name, s.color], ...(s.extra ? [[s.extra[i], ""]] : [])]));
+    });
+  });
+  if (series.length > 1) {
+    const lg = h("div", {class: "legend"}, parent);
+    series.forEach(s => { const sp = h("span", {}, lg); h("span", {style: `display:inline-block;width:12px;height:12px;border-radius:3px;background:${s.color}`}, sp); sp.append(s.name); });
+  }
+}
+function groupSection(id, data, title) {
+  const el = $(id);
+  const head = h("div", {}, el); chip(data.verdict, head);
+  h("div", {class: "why"}, el, data.why);
+  const ok = data.bars.filter(b => b.n);
+  columns(el, ok.map(b => b.label), [{name: "Mean excess return per year", color: "var(--s1)",
+    values: ok.map(b => b.excess), extra: ok.map(b => `${pct0(b.hit)} hit · n=${b.n}`)}],
+    {fmt: v => pct(v, 0), sub: ok.map(b => `n=${b.n} · ${pct0(b.hit)} hit`), label: title});
+  details(el, "Table view", [["Group"], ["Calls", 1], ["Hit rate", 1], ["Excess / yr", 1]], ok.map(b => [b.label, b.n, pct0(b.hit), pct(b.excess)]));
+}
+
+// ---- render
+$("scope").textContent = `Weekly shows since ${D.scope} · weights tuned on calls to ${D.train_end}, tested on calls from ${D.held_out_start} · generated ${D.generated}`;
+[["Episodes analysed", D.counts.episodes], ["Market calls", D.counts.calls], ["Calls past their horizon", D.counts.matured],
+ ["All matured calls, excess / yr", pct(D.all_calls.excess)], ["All matured calls, hit rate", pct0(D.all_calls.hit)]]
+  .forEach(([l, v]) => { const t = h("div", {class: "tile"}, $("tiles")); h("div", {class: "label"}, t, l); h("div", {class: "value"}, t, v); });
+
+const summary = [["Calls beat the market on average", D.base], ["On-the-day scores pick winners (Gate B)", D.gate],
+  ["Contrarian calls beat with-the-trend calls", D.contrarian], ["Dissent beats consensus", D.reaction],
+  ["Strong conviction beats hedged calls", D.conviction], [`${D.grid.best} beats the rest`, D.grid],
+  ["They notice topics before the public", D.attention], ["The edge is stable across half-years", D.stability_verdict]];
+{ const t = $("summary"); const hr = h("tr", {}, t); ["Assumption", "Verdict", "Evidence"].forEach(x => h("th", {}, hr, x));
+  summary.forEach(([a, v]) => { const r = h("tr", {}, t); h("td", {}, r, a); chip(v.verdict, h("td", {}, r)); h("td", {}, r, v.why); }); }
+
+D.timelines.forEach(T => timeline($("timelines"), T));
+
+{ const el = $("gate"); chip(D.gate.verdict, h("div", {}, el)); h("div", {class: "why"}, el, D.gate.why);
+  const cats = ["Lowest 20%", "2nd", "3rd", "4th", "Top 20%"], ser = [];
+  if (D.gate.train) ser.push({name: "Tuning window (to " + D.train_end + ")", color: "var(--s1)", values: D.gate.train.map(q => q.excess),
+    extra: D.gate.train.map(q => `${pct0(q.hit)} hit · n=${q.n}`)});
+  if (D.gate.test) ser.push({name: "Held out (from " + D.held_out_start + ")", color: "var(--s2)", values: D.gate.test.map(q => q.excess),
+    extra: D.gate.test.map(q => `${pct0(q.hit)} hit · n=${q.n}`)});
+  h("div", {class: "muted"}, el, "Matured calls ranked by the score we'd have given them on the day (speaker track record so far × contrarianism × conviction × specificity). Bars: mean excess return per year.");
+  if (ser.length) columns(el, cats, ser, {fmt: v => pct(v, 0), threshold: D.gate.bar, thresholdLabel: "pass bar +5%/yr", labels: false, label: "Gate B quintiles"});
+  const rows = cats.map((c, i) => [c, ...(D.gate.train ? [pct(D.gate.train[i].excess), pct0(D.gate.train[i].hit), D.gate.train[i].n] : ["", "", ""]),
+    ...(D.gate.test ? [pct(D.gate.test[i].excess), pct0(D.gate.test[i].hit), D.gate.test[i].n] : ["", "", ""])]);
+  details(el, "Table view", [["Quintile"], ["Tuning excess", 1], ["hit", 1], ["n", 1], ["Held-out excess", 1], ["hit", 1], ["n", 1]], rows); }
+
+table($("saas"), [["Date"], ["Speaker"], ["Call"], ["Dir"], ["Excess vs SPY", 1]],
+  D.saas.map(r => [r.date, r.speaker, r.claim, r.dir, pct(r.excess / 100) + (r.matured ? " ✓" : "")]));
+
+groupSection("contr", D.contrarian, "Excess by contrarianism");
+groupSection("react", D.reaction, "Excess by the other hosts' reaction");
+groupSection("conv", D.conviction, "Excess by conviction");
+
+{ const el = $("grid"), G = D.grid; chip(G.verdict, h("div", {}, el)); h("div", {class: "why"}, el, G.why);
+  h("div", {class: "muted"}, el, "Mean excess return per year on matured calls. Blue = beat the benchmark, red = lagged it; deeper = bigger. Cells with fewer than 5 calls are shown in gray and shouldn't be trusted.");
+  const t = h("table", {class: "heat"}, el), hr = h("tr", {}, t); h("th", {}, hr, "");
+  G.categories.forEach(c => h("th", {}, hr, c.replace("_", " ")));
+  for (const s of G.speakers) {
+    const r = h("tr", {}, t); h("td", {class: "rowh"}, r, s);
+    for (const c of G.categories) {
+      const cell = G.cells.find(x => x.speaker === s && x.category === c), td = h("td", {}, r);
+      if (!cell || !cell.n) { td.textContent = ""; continue; }
+      const thin = cell.n < 5, a = Math.min(Math.abs(cell.excess) / 0.3, 1);
+      const bg = thin ? "var(--mid)" : `color-mix(in oklab, ${cell.excess >= 0 ? "var(--s1)" : "var(--neg)"} ${Math.round(12 + a * 48)}%, var(--mid))`;
+      const box = h("div", {class: "cell" + (thin ? " thin" : ""), style: `background:${bg};color:${!thin && a > .6 ? "#ffffff" : "inherit"}`}, td);
+      h("div", {}, box, pct(cell.excess, 0)); h("div", {style: "font-size:11px;opacity:.85"}, box, `n=${cell.n} · ${pct0(cell.hit)}`);
+      hoverable(box, ev => showTip(ev, `${s} · ${c}`, [[pct(cell.excess), "excess / yr"], [pct0(cell.hit), "hit rate"], [String(cell.n), "matured calls"]]));
+    }
+  } }
+
+{ const el = $("att"), At = D.attention; chip(At.verdict, h("div", {}, el)); h("div", {class: "why"}, el, At.why);
+  h("div", {class: "muted"}, el, "Share of topics, new on the show, whose Wikipedia pageviews rose ≥1.5× in the 90 days after the episode, vs the same articles at random dates (placebo).");
+  columns(el, At.groups.map(g => g.label), [
+    {name: "On the show", color: "var(--s1)", values: At.groups.map(g => g.show), extra: At.groups.map(g => `n=${g.n} · p=${g.p.toFixed(3)}`)},
+    {name: "Placebo (random dates)", color: "var(--s2)", values: At.groups.map(g => g.placebo)}],
+    {fmt: v => pct0(v), sub: At.groups.map(g => `n=${g.n} · p=${g.p.toFixed(2)}`), label: "Early attention vs placebo"});
+  if (At.examples.length) { h("div", {class: "muted", style: "margin-top:10px"}, el, "Biggest early catches:");
+    table(el, [["Episode"], ["Topic"], ["Attention rise", 1]], At.examples.map(e => [e.date, e.topic, e.ratio + "×"])); } }
+
+{ const el = $("stab"), S = D.stability.filter(s => s.n); chip(D.stability_verdict.verdict, h("div", {}, el));
+  h("div", {class: "why"}, el, "Half-years with ≥10 matured calls must all point the same way to count as stable. " + D.stability_verdict.why);
+  columns(el, S.map(s => s.label), [{name: "Mean excess return per year", color: "var(--s1)", values: S.map(s => s.excess),
+    extra: S.map(s => `${pct0(s.hit)} hit · n=${s.n}`)}], {fmt: v => pct(v, 0), sub: S.map(s => `n=${s.n}`), label: "Excess by half-year"});
+  details(el, "Table view", [["Half-year"], ["Calls", 1], ["Hit rate", 1], ["Excess / yr", 1]], S.map(s => [s.label, s.n, pct0(s.hit), pct(s.excess)])); }
+</script>
+</body>
+</html>

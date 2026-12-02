@@ -1,0 +1,40 @@
+# Frozen theme -> instrument map (written 2026-11-28, before any backtest).
+# Every instrument trades back to early 2020 so all calls can be scored.
+# benchmark: what the call must beat. SPY for sector/theme calls; CASH (0%) for
+# calls about the whole market, where beating SPY is meaningless.
+# Do NOT edit after the backtest starts: changing the map after seeing results is hindsight.
+themes:
+  broad_us_market:   {etf: SPY,     benchmark: CASH, about: "US stock market as a whole: crash, rally, bubble, recession impact on stocks"}
+  megacap_tech:      {etf: QQQ,     benchmark: SPY,  about: "Big Tech / Nasdaq / Magnificent 7 / hyperscalers as a group"}
+  software_saas:     {etf: IGV,     benchmark: SPY,  about: "Enterprise software and SaaS, systems of record, per-seat software"}
+  semiconductors:    {etf: SMH,     benchmark: SPY,  about: "Chips, GPUs, semiconductor equipment, memory"}
+  cybersecurity:     {etf: CIBR,    benchmark: SPY,  about: "Cybersecurity companies"}
+  speculative_growth: {etf: ARKK,   benchmark: SPY,  about: "High-multiple unprofitable growth tech, meme/innovation stocks, SPAC-era names"}
+  robotics_automation: {etf: BOTZ,  benchmark: SPY,  about: "Robotics, humanoids, industrial automation"}
+  space:             {etf: UFO,     benchmark: SPY,  about: "Space economy, launch, satellites"}
+  media_comms:       {etf: XLC,     benchmark: SPY,  about: "Social media, ads, streaming, telecom, media"}
+  fintech_payments:  {etf: FINX,    benchmark: SPY,  about: "Fintech, payments, neobanks, brokerages"}
+  big_banks:         {etf: KBE,     benchmark: SPY,  about: "Banks broadly"}
+  regional_banks:    {etf: KRE,     benchmark: SPY,  about: "Regional banks, bank runs, deposit flight"}
+  bitcoin:           {etf: BTC-USD, benchmark: SPY,  about: "Bitcoin and crypto broadly"}
+  ethereum:          {etf: ETH-USD, benchmark: SPY,  about: "Ethereum, DeFi, altcoins"}
+  oil_gas:           {etf: XLE,     benchmark: SPY,  about: "Oil, gas, fossil energy producers"}
+  clean_energy:      {etf: ICLN,    benchmark: SPY,  about: "Solar, wind, clean energy"}
+  nuclear_uranium:   {etf: URA,     benchmark: SPY,  about: "Nuclear power, uranium, SMRs"}
+  utilities_power:   {etf: XLU,     benchmark: SPY,  about: "Electric utilities, power demand, grid (incl. AI datacenter power)"}
+  commodities_inflation: {etf: DBC, benchmark: SPY,  about: "Commodities, inflation trade, raw materials"}
+  gold:              {etf: GLD,     benchmark: SPY,  about: "Gold, debasement hedge"}
+  long_treasuries:   {etf: TLT,     benchmark: CASH, about: "Long-dated US Treasuries; long = rates fall, short = rates rise"}
+  us_dollar:         {etf: UUP,     benchmark: CASH, about: "US dollar strength vs other currencies"}
+  china:             {etf: FXI,     benchmark: SPY,  about: "Chinese equities, China economy"}
+  emerging_markets:  {etf: EEM,     benchmark: SPY,  about: "Emerging markets ex-specific country"}
+  europe:            {etf: VGK,     benchmark: SPY,  about: "European equities, Europe economy"}
+  small_caps:        {etf: IWM,     benchmark: SPY,  about: "US small caps, rate-sensitive domestic companies"}
+  housing:           {etf: XHB,     benchmark: SPY,  about: "Homebuilders, housing market, mortgages"}
+  real_estate:       {etf: VNQ,     benchmark: SPY,  about: "REITs, commercial real estate, office"}
+  biotech:           {etf: XBI,     benchmark: SPY,  about: "Biotech, drug development, GLP-1 makers' smaller peers"}
+  healthcare:        {etf: XLV,     benchmark: SPY,  about: "Healthcare, pharma, insurers"}
+  defense:           {etf: ITA,     benchmark: SPY,  about: "Defense, aerospace, defense tech"}
+  ev_autos:          {etf: DRIV,    benchmark: SPY,  about: "Electric vehicles, autonomous driving, autos"}
+  retail_consumer:   {etf: XRT,     benchmark: SPY,  about: "Retail, consumer spending, consumer discretionary"}
+  industrials_reshoring: {etf: XLI, benchmark: SPY,  about: "Industrials, manufacturing reshoring, infrastructure spending"}
