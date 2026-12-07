@@ -14,6 +14,7 @@ from .config import ANALYSIS_START, ROOT
 
 DOCS = ROOT / "docs"
 BOOKS = ("year", "live")
+CLOUD_EXCLUDE = {"United States", "Nick"}
 DISCLAIMER = ("Paper trading only, not investment advice. Calls are extracted by Claude from public "
               "All-In podcast episodes (short quotes for reference, with attribution); prices from Yahoo.")
 
@@ -244,7 +245,7 @@ document.getElementById('spk').onchange=e=>{spk=e.target.value;apply();};apply()
     return page("All-In signals · quotes", body).replace(f"<style>{CSS}</style>", f"<style>{css}</style>")
 
 
-def topics_page(T):
+def topics_page(T, K=None):
     css = CSS + """nav.top{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}
 :root{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;--c5:#e87ba4;--c6:#008300;--c7:#6250d6;--c8:#898781;--grid:#e1e0d9;--axis:#c3c2b7}
 @media (prefers-color-scheme:dark){:root{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--c6:#0ca30c;--c7:#9085e9;--grid:#2c2c2a;--axis:#383835}}
@@ -261,7 +262,17 @@ svg{display:block;overflow:visible} svg text{fill:var(--muted);font-size:11px;fo
 .item{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px} .item .muted{font-size:12px}
 .kind{display:inline-block;font-size:11px;font-weight:600;color:var(--ink2);border:1px solid var(--ring);border-radius:6px;padding:0 6px;margin-right:6px}
 #tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--ring);border-radius:8px;padding:8px 10px;font-size:13px;max-width:300px;box-shadow:0 4px 18px rgba(0,0,0,.12);display:none;z-index:9;color:var(--ink)}
-#tip .r{display:flex;gap:8px;align-items:center} #tip .v{font-weight:650;min-width:34px;text-align:right}"""
+#tip .r{display:flex;gap:8px;align-items:center} #tip .v{font-weight:650;min-width:34px;text-align:right}
+:root{--company:#2a78d6;--place:#eb6834;--person:#0b0b0b;--topic:#7a7974}
+@media (prefers-color-scheme:dark){:root{--company:#3987e5;--place:#d95926;--person:#f0efec;--topic:#a3a29b}}
+.periods{display:inline-flex;border:1px solid var(--ring);border-radius:10px;overflow:hidden;margin:8px 0;flex-wrap:wrap}
+.periods button{font:inherit;font-size:13px;padding:6px 12px;border:0;background:var(--card);color:var(--ink2);cursor:pointer}
+.periods button[aria-pressed=true]{background:var(--line);color:var(--ink);font-weight:600}
+.types{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:4px 0 6px}
+.types b{font-weight:700;color:var(--person)} .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#wc svg text{cursor:pointer;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .15s}
+#wc svg text:hover,#wc svg text:focus{opacity:.7;outline:none}
+#wc svg text.sel{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}"""
     js = r"""<script>
 const T = /*DATA*/null, NS="http://www.w3.org/2000/svg", $=id=>document.getElementById(id);
 const col = i => `var(--c${i+1})`, mon = m => new Date(m+"-15").toLocaleDateString("en-US",{month:"short",year:"2-digit"});
@@ -291,42 +302,75 @@ function timeline(){const el=$("timeline");el.replaceChildren();
 
 function legend(){const el=$("legend");el.replaceChildren();
  for(const o of cats){const b=h("button",{class:"lg","aria-pressed":String(focusCat===o.i)},el);h("span",{class:"dot",style:`background:${col(o.i)}`},b);b.append(o.c);
-  b.onclick=()=>{focusCat=focusCat===o.i?null:o.i;timeline();legend();cloud()}}}
+  b.onclick=()=>{focusCat=focusCat===o.i?null:o.i;timeline();legend()}}}
 
-function cloud(){const el=$("cloud");el.replaceChildren();const max=Math.max(...T.keywords.map(k=>k.n));
- for(const k of T.keywords.slice().sort((a,b)=>a.k.localeCompare(b.k))){const ci=T.categories.indexOf(k.cat);
-  const b=h("button",{class:"kw"+(focusCat!==null&&ci!==focusCat?" dim":""),"aria-pressed":String(focusKw===k),style:`font-size:${13+19*Math.sqrt(k.n/max)}px`},el);
-  h("span",{class:"dot",style:`background:${col(ci)}`},b);b.append(k.k);
-  b.title=`${k.k}: ${k.n} mentions`;b.onclick=()=>{focusKw=k;cloud();detail()}}}
-
-function detail(){const el=$("detail");el.replaceChildren();const k=focusKw;if(!k){h("p",{class:"muted"},el,"Click a keyword to see when it came up and what was said.");return}
- const ci=T.categories.indexOf(k.cat),wrap=h("div",{class:"panel"},el),left=h("div",{},wrap),right=h("div",{},wrap);
- h("h3",{style:"margin:0 0 2px"},left,k.k);h("div",{class:"muted"},left,`${k.n} mentions · mostly ${k.cat}`);
- const W=420,H=170,m={l:26,r:6,t:14,b:24},n=T.months.length,bw=Math.min(22,(W-m.l-m.r)/n-4),mx=Math.max(...k.months,1);
- const svg=h("svg:svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":`Mentions of ${k.k} by month`},left);
- h("svg:line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)","stroke-width":1},svg);
- k.months.forEach((v,i)=>{const x=m.l+i*(W-m.l-m.r)/n+((W-m.l-m.r)/n-bw)/2,hgt=v/mx*(H-m.t-m.b);
-  if(v){h("svg:path",{d:`M${x},${H-m.b}V${H-m.b-hgt+Math.min(4,hgt)}q0,-${Math.min(4,hgt)} ${Math.min(4,bw/2)},-${Math.min(4,hgt)}H${x+bw-Math.min(4,bw/2)}q${Math.min(4,bw/2)},0 ${Math.min(4,bw/2)},${Math.min(4,hgt)}V${H-m.b}Z`,fill:col(ci)},svg);
-   h("svg:text",{x:x+bw/2,y:H-m.b-hgt-4,"text-anchor":"middle",style:"fill:var(--ink2)"},svg,v)}
-  if(i%2===0)h("svg:text",{x:x+bw/2,y:H-6,"text-anchor":"middle"},svg,mon(T.months[i]))});
- h("div",{class:"muted"},right,"Most recent mentions");
- for(const it of k.items){const d=h("div",{class:"item"},right);h("span",{class:"kind"},d,{quote:"Quote",takeaway:"Takeaway",attention:"Discussed"}[it.kind]);
-  d.append(it.kind==="quote"?`“${it.text}”`:it.text);const f=h("div",{class:"muted"},d);
-  if(it.speaker)f.append(it.speaker+" · ");h("a",{href:`weeks/${it.date}.html`},f,`${it.episode} (${it.date})`)}}
-timeline();legend();cloud();detail();
+timeline();legend();
+const K = /*KW*/null;
+if (K) {
+ const TYPE={person:"Person",company:"Company or institution",place:"Place",topic:"Topic"};
+ const periods=[["all","All years",null]].concat([["2020","2020–21",["2020","2021"]],["2022","2022–23",["2022","2023"]],["2024","2024",["2024"]],["2025","2025",["2025"]],["2026","2026",["2026"]]]
+   .filter(p=>p[2].some(y=>K.years[y])));
+ let per="all", selW=null;
+ const epsIn=p=>p[2]?p[2].reduce((a,y)=>a+(K.years[y]||0),0):K.episodes;
+ const val=(w,p)=>p[2]?p[2].reduce((a,y)=>a+(w.years[y]||0),0)/Math.max(epsIn(p),1):w.n/K.episodes;
+ const pb=document.getElementById("periods");
+ for(const p of periods){const b=h("button",{"aria-pressed":String(p[0]===per)},pb,`${p[1]} · ${epsIn(p)} ep`);b.onclick=()=>{per=p[0];[...pb.children].forEach((x,i)=>x.setAttribute("aria-pressed",String(periods[i][0]===per)));layout()}}
+ const meas=document.createElement("canvas").getContext("2d");
+ function layout(){const el=document.getElementById("wc");el.replaceChildren();const p=periods.find(x=>x[0]===per);
+  const words=K.words.map(w=>({w,v:val(w,p)})).filter(o=>o.v>0).sort((a,b)=>b.v-a.v).slice(0,110);
+  const W=Math.max(320,el.clientWidth||900),H=Math.round(Math.min(560,Math.max(360,W*0.55))),mx=words[0].v,minF=W<600?11:13,maxF=W<600?38:62;
+  const svg=h("svg:svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":"Word cloud of the most-mentioned keywords"},el);
+  const placed=[],cx=W/2,cy=H/2;
+  for(const o of words){const fs=minF+(maxF-minF)*Math.sqrt(o.v/mx),wt=o.w.type==="person"?700:o.w.type==="topic"?400:600;
+   meas.font=`${wt} ${fs}px system-ui,-apple-system,sans-serif`;const tw=meas.measureText(o.w.k).width+6,th=fs*1.05;
+   let spot=null;for(let t=0;t<900;t+=0.12){const r=3.2*t,x=cx+r*Math.cos(t)-tw/2,y=cy+r*0.62*Math.sin(t)-th/2;
+    if(x<2||y<2||x+tw>W-2||y+th>H-2)continue;if(!placed.some(q=>x<q.x+q.w&&x+tw>q.x&&y<q.y+q.h&&y+th>q.y)){spot={x,y};break}}
+   if(!spot)continue;placed.push({x:spot.x,y:spot.y,w:tw,h:th});
+   const t=h("svg:text",{x:spot.x+tw/2,y:spot.y+th*0.78,"text-anchor":"middle",tabindex:"0",class:selW===o.w?"sel":"",
+     style:`font-size:${fs.toFixed(1)}px;font-weight:${wt};fill:var(--${o.w.type})`},svg,o.w.k);
+   const tipFn=ev=>show(ev,o.w.k,[[TYPE[o.w.type],"",null],[String(o.w.n),`mentions in ${o.w.episodes} episodes (all years)`,null],[o.v.toFixed(1),`per episode in ${p[1]}`,null]]);
+   t.addEventListener("pointermove",tipFn);t.addEventListener("pointerleave",hide);t.addEventListener("focus",()=>{const r=t.getBoundingClientRect();tipFn({clientX:r.right,clientY:r.top})});t.addEventListener("blur",hide);
+   const pick=()=>{selW=o.w;layout();wdetail();document.getElementById("wdetail").scrollIntoView({behavior:"smooth",block:"nearest"})};
+   t.addEventListener("click",pick);t.addEventListener("keydown",e=>{if(e.key==="Enter")pick()})}}
+ function wdetail(){const el=document.getElementById("wdet");el.replaceChildren();const w=selW;
+  if(!w){h("p",{class:"muted"},el,"Click a word in the cloud.");return}
+  const wrap=h("div",{class:"panel"},el),L=h("div",{},wrap),R=h("div",{},wrap);
+  h("h3",{style:"margin:0 0 2px"},L,w.k);h("div",{class:"muted"},L,`${TYPE[w.type]} · ${w.n} mentions in ${w.episodes} of ${K.episodes} episodes`);
+  const ys=Object.keys(K.years).sort(),vals=ys.map(y=>(w.years[y]||0)/K.years[y]),mxv=Math.max(...vals,1e-9);
+  const W=420,H=180,m={l:8,r:8,t:18,b:34},bw=Math.min(36,(W-m.l-m.r)/ys.length-10),c=`var(--${w.type==="person"||w.type==="topic"?"company":w.type})`;
+  const svg=h("svg:svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":`Mentions per episode of ${w.k} by year`},L);
+  h("svg:line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)","stroke-width":1},svg);
+  ys.forEach((y,i)=>{const slot=(W-m.l-m.r)/ys.length,x=m.l+i*slot+(slot-bw)/2,hh=vals[i]/mxv*(H-m.t-m.b);
+   if(hh>0){const r=Math.min(4,hh/2);h("svg:path",{d:`M${x},${H-m.b}V${H-m.b-hh+r}q0,-${r} ${r},-${r}H${x+bw-r}q${r},0 ${r},${r}V${H-m.b}Z`,fill:c},svg);
+    h("svg:text",{x:x+bw/2,y:H-m.b-hh-5,"text-anchor":"middle",style:"fill:var(--ink2)"},svg,vals[i].toFixed(1))}
+   h("svg:text",{x:x+bw/2,y:H-18,"text-anchor":"middle"},svg,y);h("svg:text",{x:x+bw/2,y:H-5,"text-anchor":"middle",style:"font-size:10px"},svg,`${K.years[y]} ep`)});
+  h("div",{class:"muted"},L,"Mentions per episode, by year (years differ in how many episodes are transcribed).");
+  h("div",{class:"muted"},R,"Episodes where it came up most");
+  for(const e of w.top){const d=h("div",{class:"item"},R);h("b",{},d,`${e.n}× `);
+   if(e.date>="2023-12-01")h("a",{href:`weeks/${e.date}.html`},d,e.title);else d.append(e.title);h("div",{class:"muted"},d,e.date)}}
+ layout();wdetail();let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(layout,200)});
+}
 </script>"""
-    body = (f"{NAV}<h1>Topics</h1><p class='sub'>What the hosts talk about, and how that changes over time. Based on "
-            f"{T['n_items']} items from the last year's episodes: the topics discussed at length, the key takeaways and "
-            f"the notable quotes, each tagged with a topic and keywords by the AI model that reads the transcripts.</p>"
+    body = (f"{NAV}<h1>Topics</h1><p class='sub'>What the hosts talk about, and how that changes over time. "
+            f"The timeline uses the last year's {T['n_items']} key moments (topics discussed at length, takeaways and "
+            f"quotes), each tagged with a topic by the AI model that reads the transcripts. The word cloud counts names "
+            f"and themes across the full transcripts of every episode.</p>"
             f"<section><h2>How the conversation shifts</h2><div class='muted'>Share of each month's conversation by topic. "
-            f"Hover to see the numbers; click a topic to highlight it (and its keywords below).</div>"
+            f"Hover to see the numbers; click a topic to highlight it.</div>"
             f"<div class='legend' id='legend'></div><div id='timeline'></div>"
             f"<div class='muted'>* partial month: only one episode so far.</div></section>"
-            f"<section><h2>Keyword cloud</h2><div class='muted'>The {len(T['keywords'])} most frequent keywords; size shows "
-            f"how often they came up, the dot their main topic. Click one.</div><div class='cloud' id='cloud'></div></section>"
-            f"<section id='detailsec'><h2>Keyword over time</h2><div id='detail'></div></section>"
-            f"<div id='tip' role='status'></div>"
-            + js.replace("/*DATA*/null", json.dumps(T).replace("</", "<\\/")))
+            + (f"<section><h2>What they talk about: every transcript</h2><div class='muted'>The most-mentioned people, "
+               f"companies, places and topics across {K['episodes']} weekly episodes ({K['first'][:4]}–{K['last'][:4]}, "
+               f"about {sum(w['n'] for w in K['words']) // 1000}k mentions), found in the full transcripts. Size shows mentions "
+               f"per episode in the selected period. Hover for numbers; click a word for its history.</div>"
+               f"<div class='periods' id='periods'></div><div class='types'><span><b>Person</b></span>"
+               f"<span><i class='sw' style='background:var(--company)'></i>Company or institution</span>"
+               f"<span><i class='sw' style='background:var(--place)'></i>Place</span><span style='color:var(--topic)'>topic</span></div>"
+               f"<div id='wc'></div></section><section id='wdetail'><h2>Word history</h2><div id='wdet'></div></section>"
+               if K else "")
+            + f"<div id='tip' role='status'></div>"
+            + js.replace("/*DATA*/null", json.dumps(T).replace("</", "<\\/"))
+               .replace("/*KW*/null", json.dumps(K).replace("</", "<\\/") if K else "null"))
     return page("All-In signals · topics", body).replace(f"<style>{CSS}</style>", f"<style>{css}</style>")
 
 
@@ -466,7 +510,11 @@ def build(con, today: dt.date | None = None) -> Path:
     from . import categorize
     categorize.categorize(con, portfolio.YEAR_START)           # new quotes only; failure leaves them as "Other"
     (DOCS / "quotes.html").write_text(quotes_page(public.quotes(con, portfolio.YEAR_START)))
-    (DOCS / "topics.html").write_text(topics_page(public.topics_data(con, portfolio.YEAR_START)))
+    kw_f = ROOT / "data" / "keywords.json"               # from scripts/keywords.py (full transcripts)
+    K = json.loads(kw_f.read_text()) if kw_f.exists() else None
+    if K:   # backdrop words that would dwarf everything else, and a producer addressed by first name
+        K["words"] = [w for w in K["words"] if w["k"] not in CLOUD_EXCLUDE]
+    (DOCS / "topics.html").write_text(topics_page(public.topics_data(con, portfolio.YEAR_START), K))
     (DOCS / "methodology.html").write_text(methodology_page(con, gate, books, public.model_comparison()))
     ev = sorted((ROOT / "data" / "reports").glob("evidence-*.html"))
     if ev:
