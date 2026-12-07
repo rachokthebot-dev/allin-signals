@@ -31,7 +31,8 @@ STOP_SIGMAS, STOP_FLOOR = 2.0, 0.05
 BACKTEST_START = "2025-01-01"   # held-out window
 LIVE_START = "2026-12-04"       # first live decision: the 2026-12-04 episode; earlier ones are never traded live
 INCEPTION_START = "2023-12-01"  # the oldest episode in scope; replayed week by week with the same rules
-BOOK_STARTS = {"inception": INCEPTION_START, "backtest": BACKTEST_START, "live": LIVE_START}
+YEAR_START = "2025-12-01"       # "started a year ago": replayed week by week with the same rules
+BOOK_STARTS = {"inception": INCEPTION_START, "backtest": BACKTEST_START, "year": YEAR_START, "live": LIVE_START}
 
 
 def threshold(con) -> float:

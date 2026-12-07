@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does the All-In podcast know where markets are going?</title>
+<style>
+.viz-root{color-scheme:light;--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;
+  --axis:#c3c2b7;--ring:rgba(11,11,11,.10);--book:#2a78d6;--long:#2a78d6;--short:#eb6834;--up:#2a78d6;--down:#e34948;
+  --good:#006300;--bad:#b42318;--mid:#f0efec;--warn:#fab219}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;--bg:#0d0d0d;--card:#1a1a19;
+  --ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.10);--book:#3987e5;--long:#3987e5;
+  --short:#d95926;--up:#3987e5;--down:#e66767;--good:#0ca30c;--bad:#e66767;--mid:#383835}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;--bg:#0d0d0d;--card:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;
+  --axis:#383835;--ring:rgba(255,255,255,.10);--book:#3987e5;--long:#3987e5;--short:#d95926;--up:#3987e5;--down:#e66767;
+  --good:#0ca30c;--bad:#e66767;--mid:#383835}
+*{box-sizing:border-box} body{margin:0;background:var(--bg)}
+.viz-root{font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);max-width:980px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:28px;line-height:1.25;margin:0 0 8px;font-weight:680} h2{font-size:19px;margin:0 0 6px;font-weight:640}
+p{margin:6px 0} .sub{color:var(--ink2)} .muted{color:var(--muted);font-size:13px}
+nav.top{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px} nav.top a{color:var(--ink2)}
+section{background:var(--card);border:1px solid var(--ring);border-radius:14px;padding:18px 20px;margin:16px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:10px 0 4px}
+.step{font-size:14px;color:var(--ink2)} .step b{display:block;color:var(--ink);font-size:15px}
+.note{border-left:4px solid var(--warn);padding:6px 12px;font-size:14px;color:var(--ink2);margin:10px 0 0}
+.tabs{display:inline-flex;border:1px solid var(--ring);border-radius:10px;overflow:hidden;margin:6px 0 10px}
+.tabs button{font:inherit;font-size:15px;padding:8px 16px;border:0;background:var(--card);color:var(--ink2);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--mid);color:var(--ink);font-weight:620}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+.tile{border:1px solid var(--ring);border-radius:12px;padding:10px 16px;min-width:170px;background:var(--card)}
+.tile .l{color:var(--ink2);font-size:13px} .tile .v{font-size:30px;font-weight:620}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+svg{display:block;overflow:visible} svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+table{border-collapse:collapse;width:100%;font-size:14px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--ink2);font-weight:600;font-size:13px} td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.long{color:var(--long);font-weight:600} .short{color:var(--short);font-weight:600}
+details.why summary{cursor:pointer;color:var(--ink2);font-size:13px} details.why div{font-size:14px;color:var(--ink2);margin:4px 0 2px}
+.q{font-style:italic}
+.segbar{display:flex;gap:2px;height:28px;margin:8px 0 2px} .segbar div{border-radius:4px;font-size:12px;font-weight:600;color:#fff;
+  display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden;min-width:2px}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--ring);border-radius:8px;padding:8px 10px;
+  font-size:13px;max-width:320px;box-shadow:0 4px 18px rgba(0,0,0,.12);display:none;z-index:9;color:var(--ink)}
+#tip .v{font-weight:650} #tip .k{color:var(--ink2)} #tip .key{display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:6px}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+footer{color:var(--muted);font-size:13px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <nav class="top"><a href="index.html"><b>Portfolios</b></a><a href="weeks/index.html">Weekly decisions</a>
+    <a href="quotes.html">Quotes</a><a href="methodology.html">Methodology</a><a href="https://github.com/rachokthebot-dev/allin-signals">Code</a></nav>
+  <h1>Does the All-In podcast know where markets are going?</h1>
+  <p class="sub">Every week the hosts of the All-In podcast make predictions about stocks, sectors and the economy.
+    This project turns those predictions into a simple paper portfolio and compares it with just owning the S&amp;P 500.</p>
+  <section>
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><b>1 · Listen</b>Each weekly episode is transcribed, with who said what.</div>
+      <div class="step"><b>2 · Pick out the calls</b>An AI model lists every concrete prediction ("software stocks will rebound").</div>
+      <div class="step"><b>3 · Rank them</b>Each call is rated using only what was known that day, mostly the speaker's past track record.</div>
+      <div class="step"><b>4 · Invest on paper</b>Start with the S&amp;P 500, then tilt a few percent toward the top-rated calls.</div>
+    </div>
+    <p class="note" id="honest"></p>
+  </section>
+
+  <div class="tabs" role="group" aria-label="Portfolio" id="tabs"></div>
+  <div id="intro" class="sub"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <section id="chartsec"><h2>Portfolio vs the S&amp;P 500</h2>
+    <div class="muted">Triangles mark when a call was added (▲ betting it beats the S&amp;P 500, ▼ betting it lags); dots mark when it was closed. Hover for details.</div>
+    <div class="legend"><span><svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="var(--book)" stroke-width="2"/></svg>This portfolio</span>
+      <span><svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="var(--muted)" stroke-width="2"/></svg>S&amp;P 500</span></div>
+    <div id="chart"></div></section>
+
+  <section id="movesec"><h2>What moved the result</h2>
+    <div class="muted">Each bar is one call: how many percentage points it added to (blue) or took from (red) the portfolio compared with just holding the S&amp;P 500.</div>
+    <div id="moves"></div></section>
+
+  <section><h2 id="holdtitle">What the portfolio holds now</h2>
+    <div class="muted" id="holdnote"></div>
+    <div id="alloc"></div><div id="holdings"></div></section>
+
+  <footer>Paper portfolio for research and education, not investment advice. Updated <span id="gen"></span>.
+    Podcast quotes are short excerpts with attribution; the podcast belongs to its creators.</footer>
+</div>
+<div id="tip" role="status"></div>
+<script>
+const D = /*DATA*/null;
+if (location.hash === "#light" || location.hash === "#dark") document.documentElement.dataset.theme = location.hash.slice(1);
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id);
+const pct = (x, d = 1) => { if (x == null) return "–"; const r = (x * 100).toFixed(d); return +r === 0 ? (0).toFixed(d) + "%" : (x > 0 ? "+" : "") + r + "%"; };
+const pts = x => x == null ? "–" : (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + " pts";
+const mon = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+function h(tag, a = {}, parent, text) { const e = tag.startsWith("svg:") ? document.createElementNS(NS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+const tip = $("tip");
+function showTip(ev, title, rows) { tip.replaceChildren(); if (title) h("div", {class: "k"}, tip, title);
+  for (const [v, k, c] of rows) { const r = h("div", {}, tip); if (c) h("span", {class: "key", style: `background:${c}`}, r); h("span", {class: "v"}, r, v); if (k) h("span", {class: "k"}, r, "  " + k); }
+  tip.style.display = "block"; tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px"; }
+const hideTip = () => tip.style.display = "none";
+function hover(el, fn) { el.setAttribute("tabindex", "0"); el.addEventListener("pointermove", fn); el.addEventListener("pointerleave", hideTip);
+  el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); fn({clientX: r.right, clientY: r.top}); }); el.addEventListener("blur", hideTip); }
+function ticks(lo, hi, n = 4) { const span = hi - lo || 1, s0 = span / n, mag = 10 ** Math.floor(Math.log10(s0)), st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= s0), o = [];
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) o.push(+v.toFixed(10)); return o; }
+const side = (s, vs) => vs === "cash" ? (s === "long" ? "▲ goes up" : "▼ goes down") : (s === "long" ? "▲ beat S&P" : "▼ lag S&P");
+
+// ---- chart: portfolio vs S&P with position markers
+function chart(el, B) {
+  el.replaceChildren();
+  if (B.nav.length < 2) { h("div", {class: "empty"}, el, "This portfolio starts today, so there is no history yet. Its holdings are below."); return; }
+  const W = 900, H = 300, m = {l: 48, r: 118, t: 14, b: 26};
+  const xs = B.nav.map(r => +new Date(r[0])), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const vals = B.nav.flatMap(r => [r[1], r[2]]); let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+  const X = t => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+  const svg = h("svg:svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Portfolio value vs S&P 500 with position markers"}, el);
+  ticks(lo, hi, 4).forEach(v => { h("svg:line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)", "stroke-width": 1}, svg);
+    h("svg:text", {x: m.l - 6, y: Y(v) + 4, "text-anchor": "end"}, svg, ((v - 1) * 100).toFixed(0) + "%"); });
+  const d0 = new Date(x0); for (let d = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); +d <= x1; d.setMonth(d.getMonth() + (x1 - x0 > 4e10 ? 3 : 1)))
+    h("svg:text", {x: X(+d), y: H - 6, "text-anchor": "middle"}, svg, d.toLocaleDateString("en-US", {month: "short", year: "2-digit"}));
+  const line = (i, c) => h("svg:path", {d: "M" + B.nav.map(r => `${X(+new Date(r[0])).toFixed(1)},${Y(r[i]).toFixed(1)}`).join("L"), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round"}, svg);
+  line(2, "var(--muted)"); line(1, "var(--book)");
+  const lastR = B.nav.at(-1);
+  // end labels in the right margin; nudge apart only if they would touch
+  let yb = Y(lastR[1]), ys = Y(lastR[2]); if (Math.abs(yb - ys) < 16) { const mid = (yb + ys) / 2, up = yb < ys ? -8 : 8; yb = mid + up; ys = mid - up; }
+  h("svg:text", {x: W - m.r + 8, y: yb + 4, style: "fill:var(--ink);font-size:12px;font-weight:600"}, svg, "Portfolio " + pct(lastR[1] - 1));
+  h("svg:text", {x: W - m.r + 8, y: ys + 4, style: "fill:var(--ink2);font-size:12px"}, svg, "S&P 500 " + pct(lastR[2] - 1));
+  const cross = h("svg:line", {y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden"}, svg);
+  const hit = h("svg:rect", {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent"}, svg);
+  hit.addEventListener("pointermove", ev => { const b = svg.getBoundingClientRect(), t = x0 + ((ev.clientX - b.left) * W / b.width - m.l) / (W - m.l - m.r) * (x1 - x0);
+    const r = B.nav.reduce((a, q) => Math.abs(+new Date(q[0]) - t) < Math.abs(+new Date(a[0]) - t) ? q : a, B.nav[0]);
+    cross.setAttribute("x1", X(+new Date(r[0]))); cross.setAttribute("x2", X(+new Date(r[0]))); cross.setAttribute("visibility", "visible");
+    showTip(ev, mon(r[0]), [[pct(r[1] - 1), "portfolio", "var(--book)"], [pct(r[2] - 1), "S&P 500", "var(--muted)"]]); });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  for (const k of B.markers) { if (k.y == null) continue;
+    const cx = X(+new Date(k.date)), cy = Y(k.y), g = h("svg:g", {}, svg), col = k.side === "long" ? "var(--long)" : "var(--short)";
+    if (k.kind === "open") { const s = 6, d = k.side === "long" ? `M${cx},${cy - s - 8} l${s},${s * 1.6} l${-2 * s},0 Z` : `M${cx - s},${cy + 8} l${2 * s},0 l${-s},${s * 1.6} Z`;
+      h("svg:path", {d, fill: col, stroke: "var(--card)", "stroke-width": 2, "stroke-linejoin": "round"}, g); }
+    else h("svg:circle", {cx, cy, r: 4, fill: "var(--ink2)", stroke: "var(--card)", "stroke-width": 2}, g);
+    h("svg:circle", {cx, cy: k.kind === "open" ? (k.side === "long" ? cy - 12 : cy + 12) : cy, r: 12, fill: "transparent"}, g);
+    hover(g, ev => showTip(ev, `${mon(k.date)} · ${k.kind === "open" ? "added" : "closed"}`, [
+      [k.name, `${side(k.side, k.vs)} · ${pct(k.weight, 0).replace("+", "")} of portfolio`, col], [k.claim, ""], [`${k.speaker}, ${mon(k.published)}`, ""],
+      ...(k.contrib != null ? [[pts(k.contrib), k.exit ? "added to the result" : "added so far"]] : [])])); }
+}
+
+// ---- what moved the result: ranked contributions
+function moves(el, B) {
+  el.replaceChildren();
+  const rows = B.positions.filter(p => p.contrib != null).sort((a, b) => b.contrib - a.contrib);
+  if (!rows.length) { h("div", {class: "empty"}, el, "Nothing yet: the positions enter at today's open."); return; }
+  const TOP = 6, shown = rows.length > TOP * 2 ? rows.slice(0, TOP).concat(rows.slice(-TOP)) : rows;
+  const rest = rows.length > TOP * 2 ? rows.slice(TOP, -TOP) : [], restSum = rest.reduce((a, p) => a + p.contrib, 0);
+  const list = shown.slice(); if (rest.length) list.splice(TOP, 0, {name: `${rest.length} other calls`, contrib: restSum, other: true});
+  const max = Math.max(...list.map(p => Math.abs(p.contrib)), 1e-9), W = 900, rowH = 26, LBL = 300, mid = LBL + (W - LBL) / 2, half = (W - LBL) / 2 - 60;
+  const svg = h("svg:svg", {viewBox: `0 0 ${W} ${list.length * rowH + 10}`, width: "100%", role: "img", "aria-label": "Contribution of each call vs the S&P 500"}, el);
+  h("svg:line", {x1: mid, x2: mid, y1: 0, y2: list.length * rowH + 4, stroke: "var(--axis)", "stroke-width": 1}, svg);
+  list.forEach((p, i) => { const y = i * rowH + 4, w = Math.abs(p.contrib) / max * half, col = p.other ? "var(--muted)" : p.contrib >= 0 ? "var(--up)" : "var(--down)";
+    const g = h("svg:g", {}, svg);
+    h("svg:text", {x: LBL - 10, y: y + 15, "text-anchor": "end", style: "fill:var(--ink);font-size:12px"}, g, p.other ? p.name : `${p.side === "long" ? "▲" : "▼"} ${p.name}`);
+    const x = p.contrib >= 0 ? mid : mid - w, r = Math.min(4, w / 2);
+    h("svg:rect", {x, y: y + 4, width: Math.max(w, 1), height: 16, rx: r, fill: col}, g);
+    h("svg:text", {x: p.contrib >= 0 ? mid + w + 6 : mid - w - 6, y: y + 16, "text-anchor": p.contrib >= 0 ? "start" : "end", style: "fill:var(--ink2);font-size:12px"}, g, pts(p.contrib));
+    h("svg:rect", {x: 0, y, width: W, height: rowH, fill: "transparent"}, g);
+    if (!p.other) hover(g, ev => showTip(ev, p.name, [[pts(p.contrib), `${side(p.side, p.vs)} · ${pct(p.weight, 0).replace("+", "")} for ${p.exit ? "the whole hold" : "so far"}`, col],
+      [p.claim, ""], [`${p.speaker}, ${mon(p.published)}`, ""], [pct(p.result), `vs ${p.vs} (the position itself)`]])); });
+  const tot = rows.reduce((a, p) => a + p.contrib, 0);
+  h("div", {class: "muted"}, el, `All ${rows.length} calls together: ${pts(tot)} vs the S&P 500 (equal to the gap between the two lines above).`);
+}
+
+function allocation(el, A, live) {
+  el.replaceChildren();
+  const sum = h("p", {}, el);
+  sum.textContent = `S&P 500 core ${pct(A.spy, 0).replace("+", "")} · bets that a stock or sector beats the S&P: ${pct(A.long, 0).replace("+", "")} · bets that one lags it: ${pct(A.short, 0).replace("+", "")}.`;
+  const scale = Math.max(A.spy + A.long, 1e-9);
+  const bar = (rows, color, label) => { h("div", {class: "muted"}, el, label);
+    const b = h("div", {class: "segbar", role: "img", "aria-label": label}, el), checks = [];
+    for (const r of rows) { const c = r.kind === "core" ? "var(--muted)" : color, part = h("div", {style: `width:${Math.abs(r.weight) / scale * 100}%;background:${c}`}, b);
+      part.textContent = `${r.kind === "core" ? "S&P 500" : r.holding} ${pct(Math.abs(r.weight), 0).replace("+", "")}`; checks.push(part);
+      hover(part, ev => showTip(ev, r.name, [[pct(Math.abs(r.weight), 1), r.kind === "core" ? "the core" : r.kind === "long" ? "bet it beats the S&P 500" : "bet it lags the S&P 500", c]])); }
+    requestAnimationFrame(() => checks.forEach(p => { if (p.scrollWidth > p.clientWidth) p.textContent = ""; }));
+    h("div", {class: "muted"}, el, rows.map(r => `${r.kind === "core" ? "S&P 500" : r.holding} ${pct(Math.abs(r.weight), 1).replace("+", "")}`).join(" · ")); };
+  bar(A.rows.filter(r => r.weight > 0), "var(--long)", "Owned");
+  const sh = A.rows.filter(r => r.weight < 0); if (sh.length) bar(sh, "var(--short)", "Sold short (betting they lag the S&P 500)");
+}
+function holdings(el, B, live) {
+  el.replaceChildren();
+  requestAnimationFrame(() => { if (B.positions.some(p => !p.exit && p.vs === "cash")) h("div", {class: "muted"}, el, "* Market, bond and dollar calls are measured against cash instead."); });
+  const open = B.positions.filter(p => !p.exit);
+  if (!open.length) { h("div", {class: "empty"}, el, "No calls held: the portfolio is 100% S&P 500."); return; }
+  const t = h("table", {}, el), hr = h("tr", {}, t);
+  ["Call", "Bet", "Size", live ? "Enters" : "Since", "Result vs S&P*"].forEach((x, i) => h("th", i >= 2 ? {class: "n"} : {}, hr, x));
+  for (const p of open) { const r = h("tr", {}, t), c = h("td", {}, r);
+    h("div", {}, c, p.name);
+    const d = h("details", {class: "why"}, c); h("summary", {}, d, `Why: ${p.speaker}, ${mon(p.published)}`);
+    h("div", {}, d, p.claim); h("div", {class: "q"}, d, `“${p.quote}”`);
+    h("td", {class: p.side}, r, side(p.side, p.vs)); h("td", {class: "n"}, r, pct(p.weight, 1).replace("+", ""));
+    h("td", {class: "n"}, r, mon(p.entry)); const res = h("td", {class: "n " + (p.result == null ? "" : p.result >= 0 ? "pos" : "neg")}, r, p.pending || p.result == null ? "enters at the open" : pct(p.result)); }
+}
+
+let cur = location.hash === "#today" ? "live" : "year";
+function render() {
+  const B = D.books[cur], live = cur === "live";
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === cur)));
+  $("intro").textContent = live
+    ? `If you started today: the calls from the latest episode (${mon(D.latest.date)}: “${D.latest.title}”), as tilts on top of an S&P 500 core, entering at today's open.`
+    : `Started ${mon(B.start)} and updated after every weekly episode with the same rules, never looking ahead.`;
+  $("tiles").replaceChildren();
+  const tiles = live ? [["Calls in the portfolio", B.positions.length], ["S&P 500 core", pct(B.allocation.spy, 0).replace("+", "")]]
+    : [["This portfolio", pct(B.book)], ["S&P 500, same period", pct(B.spy)], ["Difference", B.book == null ? "–" : pts(B.book - B.spy)]];
+  tiles.forEach(([l, v], i) => { const t = h("div", {class: "tile"}, $("tiles")); h("div", {class: "l"}, t, l);
+    h("div", {class: "v" + (!live && i === 2 ? (B.book - B.spy >= 0 ? " pos" : " neg") : "")}, t, String(v)); });
+  $("chartsec").style.display = live ? "none" : ""; $("movesec").style.display = live ? "none" : "";
+  if (!live) { chart($("chart"), B); moves($("moves"), B); }
+  $("holdtitle").textContent = live ? "Suggested portfolio if you start today" : "What the portfolio holds now";
+  $("holdnote").textContent = "Bets on a stock or sector are paid for by holding less S&P 500; bets against one are paired with holding more, so each is purely “better or worse than the market”. Broad market, bond and dollar calls change the total instead.";
+  allocation($("alloc"), B.allocation, live); holdings($("holdings"), B, live);
+}
+for (const [k, label] of [["year", "Started a year ago"], ["live", "Start today"]]) {
+  const b = h("button", {"data-k": k}, $("tabs"), label); b.addEventListener("click", () => { cur = k; render(); }); }
+$("gen").textContent = D.generated;
+$("honest").textContent = D.honest;
+render();
+</script>
+</body>
+</html>

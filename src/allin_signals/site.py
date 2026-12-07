@@ -13,7 +13,7 @@ from . import dashboard, market, portfolio
 from .config import ANALYSIS_START, ROOT
 
 DOCS = ROOT / "docs"
-BOOKS = ("inception", "live")
+BOOKS = ("year", "live")
 DISCLAIMER = ("Paper trading only, not investment advice. Calls are extracted by Claude from public "
               "All-In podcast episodes (short quotes for reference, with attribution); prices from Yahoo.")
 
@@ -155,6 +155,159 @@ def weekly_page(con, ep, prev_ep, next_ep, cuts, px, gate):
     return page(f"All-In signals · {ep['published']}", body)
 
 
+NAV = ("<nav class='top'><a href='index.html'>Portfolios</a><a href='weeks/index.html'>Weekly decisions</a>"
+       "<a href='quotes.html'>Quotes</a><a href='methodology.html'>Methodology</a>"
+       "<a href='https://github.com/rachokthebot-dev/allin-signals'>Code</a></nav>")
+
+
+def share(x):
+    return "–" if x is None else f"{x * 100:.0f}%"
+
+
+def ties_txt(n):
+    return f" ({n} ties)" if n else ""
+
+
+def gate_note(gate, year):
+    if gate and gate.get("passes"):
+        return "The rating method passed a strict out-of-sample test, so the calls are shown as trade suggestions."
+    diff = (year["book"] - year["spy"]) if year["book"] is not None else None
+    lead = f"Over the last year the calls added {diff * 100:+.1f} points on top of the S&P 500. " if diff is not None else ""
+    return (lead + "But in a strict test on 2025 data the top-rated calls did not beat the market by enough to rule out "
+            "luck, so treat everything here as ideas, not advice. A monthly check keeps testing it on new episodes.")
+
+
+def quotes_page(qs):
+    speakers = sorted({q["speaker"] for q in qs if q["speaker"]}, key=lambda x: -sum(q["speaker"] == x for q in qs))
+    chips = "".join(f"<button data-s='{e(x)}'>{e(x)}</button>" for x in speakers[:8])
+    items, month = [], None
+    for q in qs:
+        m = q["date"][:7]
+        if m != month:
+            month = m
+            items.append(f"<h2>{dt.date.fromisoformat(q['date']).strftime('%B %Y')}</h2>")
+        items.append(f"<blockquote data-s='{e(q['speaker'])}'><p>“{e(q['text'])}”</p><footer>{e(q['speaker'])} · "
+                     f"<a href='weeks/{e(q['date'])}.html'>{e(q['episode'])}</a> · {e(q['date'])}</footer></blockquote>")
+    css = CSS + """nav.top{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}
+blockquote{margin:0 0 12px;padding:12px 16px;background:var(--card);border:1px solid var(--ring);border-radius:12px}
+blockquote p{margin:0;font-size:17px;line-height:1.5} blockquote footer{color:var(--ink2);font-size:13px;margin-top:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px} .chips button{font:inherit;font-size:13px;border:1px solid var(--ring);
+background:var(--card);color:var(--ink2);border-radius:999px;padding:4px 12px;cursor:pointer} .chips button[aria-pressed=true]{color:var(--ink);font-weight:600;background:var(--line)}"""
+    js = """<script>const bs=[...document.querySelectorAll('.chips button')];bs.forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';
+bs.forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(on));
+document.querySelectorAll('blockquote').forEach(q=>q.style.display=!on||q.dataset.s===b.dataset.s?'':'none');
+document.querySelectorAll('main h2').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName==='BLOCKQUOTE'){if(n.style.display!=='none')any=true;n=n.nextElementSibling}h.style.display=any?'':'none'})});</script>"""
+    body = (f"{NAV}<h1>Notable quotes</h1><p class='sub'>The most memorable lines from each weekly episode over the last "
+            f"year, picked out by the AI model when it reads the transcript. Filter by speaker:</p>"
+            f"<div class='chips'>{chips}</div>{''.join(items)}{js}")
+    return page("All-In signals · quotes", body).replace(f"<style>{CSS}</style>", f"<style>{css}</style>")
+
+
+def methodology_page(con, gate, books, models):
+    year = books["year"]
+    n_eps = con.execute("SELECT count(*) FROM episodes WHERE is_weekly=1 AND status='extracted' AND published>=?",
+                        (ANALYSIS_START,)).fetchone()[0]
+    n_calls = con.execute("SELECT count(*) FROM claims c JOIN episodes e ON e.id=c.episode_id WHERE e.published>=?"
+                          " AND c.first_claim_id IS NULL", (ANALYSIS_START,)).fetchone()[0]
+    g = gate or {}
+    M, P, F = g.get("market", {}), g.get("placebo", {}), g.get("factor", {})
+    audit_f = ROOT / "data" / "audit" / "result.json"
+    audit = json.loads(audit_f.read_text()) if audit_f.exists() else None
+    f1 = lambda x: "–" if x is None else f"{x:.1f}"
+    mrows = "".join(
+        f"<tr><td>{e(m['model'])}</td><td class='num'>{m['valid']}</td><td class='num'>{'–' if m['minutes'] is None else m['minutes']}</td>"
+        f"<td class='num'>{f1(m['complete'])} <span class='muted'>vs {f1(m['base_complete'])}</span></td>"
+        f"<td class='num'>{f1(m['precise'])} <span class='muted'>vs {f1(m['base_precise'])}</span></td>"
+        f"<td class='num'>{f1(m['takeaways'])} <span class='muted'>vs {f1(m['base_takeaways'])}</span></td>"
+        f"<td class='num'>{share(m['faithful'])}</td>"
+        f"<td class='num'>{m['wins']}/{m['n']}{ties_txt(m['ties'])}</td></tr>" for m in models)
+    body = f"""{NAV}<h1>Methodology</h1>
+<p class='sub'>How the podcast's predictions become a portfolio, how we test whether they actually work, and how the
+AI models doing the reading compare.</p>
+
+<section><h2>1. The question</h2><p>The All-In hosts often talk about where markets are heading: software stocks will
+rebound, chips are overpriced, rates will fall. Are those calls better than chance, and better than just owning the
+S&amp;P 500? We test every call, not just the memorable ones, because remembering only the hits makes anyone look prescient.</p></section>
+
+<section><h2>2. From audio to calls</h2><ul>
+<li><b>Episodes:</b> every weekly episode since December 2023 ({n_eps} so far). Interviews and specials are excluded.</li>
+<li><b>Transcription:</b> the audio is transcribed on a local computer (OpenAI's open Whisper model), and a second
+model (pyannote) separates the speakers so each sentence is attributed to the right person.</li>
+<li><b>Extraction:</b> an AI model (Claude, from Anthropic) reads each transcript and lists every concrete,
+testable market call: who said it, which way (beats or lags the market), which stock or sector, how confident they
+sounded, and how the other hosts reacted. To avoid hindsight it never sees the episode's date or title, and it
+never judges whether a call worked. Prices do that. So far: {n_calls} distinct calls.</li>
+<li><b>Instruments:</b> sector calls map to a fixed list of 34 sector ETFs (software → IGV, chips → SMH, …),
+written before any testing and never changed. Calls on one company use its stock.</li></ul></section>
+
+<section><h2>3. Rating each call on the day</h2>
+<p>Each call gets a score using only what was known on the day it was made:</p>
+<table><tr><th>Ingredient</th><th>What it captures</th></tr>
+<tr><td>Speaker's track record</td><td>How that person's past calls in the same area (tech, macro, energy…) did,
+counting only calls whose time horizon had already run out, shrunk toward zero when there are few.</td></tr>
+<tr><td>Contrarian</td><td>A bonus for going against the last three months' trend (buying after a fall).</td></tr>
+<tr><td>Conviction &amp; specificity</td><td>"I'm buying" counts more than "might"; a named stock more than a vague theme.</td></tr>
+<tr><td>Other hosts &amp; conflicts</td><td>Whether the others agreed, and whether the speaker said they own it.</td></tr></table>
+<p>The weights were tuned on December 2023 to December 2024 only. Calls in the top 20% of that period's scores are
+<b>Act</b> (they go into the portfolio); the next 20% are <b>Watch</b>.</p></section>
+
+<section><h2>4. The portfolios</h2><ul>
+<li><b>Core plus tilts:</b> the portfolio is 100% S&amp;P 500 (SPY). Each Act call becomes a small tilt: up to 10% for a
+"will beat the market" call (paid for by holding less SPY) and up to 5% for a "will lag" call (short the stock, hold
+more SPY). So the portfolio beats the S&amp;P 500 exactly when the calls are right.</li>
+<li><b>Market-wide calls</b> (the whole market, bonds, the dollar) are bets against cash, so they raise or lower total exposure.</li>
+<li><b>Rules, applied the same way every week:</b> enter at Monday's open after the episode; exit at the call's stated
+horizon (6 months by default); exit early if the same speaker reverses or a later top-rated call disagrees; extend if
+the speaker repeats it; stop out if it falls behind the market by more than twice its usual swing. At most 15 calls at once.</li>
+<li><b>Started a year ago</b> replays these rules week by week from {portfolio.YEAR_START}: {pct(year['book'])} vs the S&amp;P 500's
+{pct(year['spy'])}. <b>Start today</b> holds the suggestions from the latest episode.</li></ul></section>
+
+<section><h2>5. Does it really work? The strict test</h2>
+<p>A good-looking backtest can be luck or hindsight, so the rules were frozen and fingerprinted (a SHA-256 hash, emailed
+to have an outside timestamp) before testing on 2025 calls that the tuning never saw. The top-rated calls had to pass all three:</p>
+<table><tr><th>Check</th><th>Result</th><th>Needed</th></tr>
+<tr><td>Beat the market</td><td>{pct(M.get('mean_excess'))}/yr, {M.get('hit', 0) * 100:.0f}% right, {g.get('n_act', '–')} calls; chance it's luck p = {M.get('p', 0):.2f}</td><td>&gt; +5%/yr, &gt; 55%, p &lt; 0.05</td></tr>
+<tr><td>Beat random guessing</td><td>beat {P.get('share_beaten', 0) * 100:.0f}% of 1,000 portfolios with the same calls but random directions</td><td>beat 95%</td></tr>
+<tr><td>Skill, not just tech exposure</td><td>{pct(F.get('mean_alpha'))}/yr after removing Big Tech, chip and momentum exposure; p = {F.get('p', 0):.2f}</td><td>&gt; 0, p &lt; 0.05</td></tr></table>
+<p><b>Verdict: {'passed' if g.get('passes') else 'not passed'}.</b> The calls point the right way, but 21 calls are too few to rule
+out luck, so this site shows ideas, not advice. Each month the same test runs on calls made after the freeze; if they pass,
+the site switches to trade suggestions. Technical detail and all assumption tests: <a href='evidence.html'>evidence report</a>.</p></section>
+
+<section><h2>6. Which AI should read the transcripts? Local models vs Claude</h2>
+<p>Reading a 90-minute transcript (about 25,000 words) and pulling out every call is the step that needs real judgment.
+We compared free models running on a 32 GB Mac mini with Claude on the same 5 episodes, same instructions and same
+output format. The reference is the Claude model used in production (Anthropic's mid-size model). A larger
+Claude model acted as a blinded judge: it saw two extractions labelled A and B in random order and scored them 1–10.</p>
+<table><tr><th>Model</th><th>Valid output</th><th>Minutes / episode</th><th>Calls found</th><th>Calls testable</th>
+<th>Insights</th><th>Quotes really in transcript</th><th>Judge preferred it</th></tr>{mrows}
+<tr><td>Claude, mid-size (production reference)</td><td class='num'>5/5</td><td class='num'>~0.5</td><td colspan='5' class='muted'>reference: its scores appear after "vs" in each row</td></tr></table>
+<p class='muted'>Scores are the judge's 1–10 ratings, the model's score vs the reference's in the same comparison.
+"Quotes really in transcript" checks mechanically whether each quoted line appears in the transcript, which catches
+made-up quotes. One caveat: the judge is itself a Claude model, so the row comparing the two Claude models may favour its own family.</p>
+<p><b>What we learned:</b> none of the local models matched Claude. The best, Gemma 4 31B, attributes speakers
+well but finds only about a third of the calls and needs about 16 minutes per episode on this computer, because the
+model plus a long transcript doesn't fit in 32 GB of memory. Inkling 2 Mini often failed to produce valid output and
+sometimes invented quotes. Among the Claude models, the larger one did no better than the mid-size production
+model (2 wins, 2 losses, 1 tie, identical average scores), so the faster, cheaper mid-size model stays the reader.</p></section>
+
+<section><h2>7. Could the AI be cheating with hindsight?</h2>
+<p>Claude's training data runs past 2025, so it might unconsciously pick out calls that later turned out right. To
+check, a model with different training (Gemma 4 31B) re-read 10 episodes, and we compared calls only Claude found with
+calls both found.
+{'' if not audit else f"Only {audit['n_both'] + audit['n_claude_only']} of those calls had finished their horizon: Claude-only calls were right {audit['hit_claude_only'] * 100:.0f}% of the time vs {audit['hit_both'] * 100:.0f}% for calls both found (p = {audit['p_claude_only_better']:.2f})."}
+That is too few to tell, so the result is <b>inconclusive</b>. Details: <a href='audit.html'>extraction audit</a>.</p></section>
+
+<section><h2>8. Limitations</h2><ul>
+<li>Small numbers: a few dozen top-rated calls per year. Single big winners can dominate.</li>
+<li>The weights were tuned on 2024, so the first year of any longer replay is partly in-sample.</li>
+<li>Paper results ignore trading costs, taxes and the margin needed for short positions.</li>
+<li>The AI reader can misattribute or miss calls. Every call and quote links back to its episode in the weekly pages.</li></ul></section>
+"""
+    return page("All-In signals · methodology", body).replace(
+        f"<style>{CSS}</style>", f"<style>{CSS}nav.top{{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}}"
+        f"section ul{{padding-left:20px}} section li{{margin:6px 0}}</style>")
+
+
 def build(con, today: dt.date | None = None) -> Path:
     today = today or dt.date.today()
     for b in BOOKS:
@@ -175,11 +328,16 @@ def build(con, today: dt.date | None = None) -> Path:
     (DOCS / "weeks" / "index.html").write_text(page("All-In signals · weekly log",
         "<a href='../index.html'>← Dashboard</a><h1>Weekly decision log</h1><table><tr><th>Episode</th><th>Title</th>"
         f"<th>Calls</th></tr>{items}</table>"))
-    links = [["Weekly decision log", "weeks/index.html"], ["Evidence report", "evidence.html"]]
-    if (DOCS / "audit.html").exists():
-        links.append(["Extraction audit", "audit.html"])
-    links.append(["Source code", "https://github.com/rachokthebot-dev/allin-signals"])
-    dashboard.build(con, today, books=BOOKS, dest=DOCS / "index.html", links=links)
+    from . import public
+    books = {b: public.book_view(con, px, b, today) for b in BOOKS}
+    latest = eps[-1]
+    honest = gate_note(gate, books["year"])
+    data = {"generated": dt.datetime.now().strftime("%b %d, %Y"), "books": books, "honest": honest,
+            "latest": {"date": latest["published"], "title": latest["title"]}}
+    tpl = (Path(__file__).with_name("site_index.html")).read_text()
+    (DOCS / "index.html").write_text(tpl.replace("/*DATA*/null", json.dumps(data, default=float).replace("</", "<\\/")))
+    (DOCS / "quotes.html").write_text(quotes_page(public.quotes(con, portfolio.YEAR_START)))
+    (DOCS / "methodology.html").write_text(methodology_page(con, gate, books, public.model_comparison()))
     ev = sorted((ROOT / "data" / "reports").glob("evidence-*.html"))
     if ev:
         shutil.copy(ev[-1], DOCS / "evidence.html")

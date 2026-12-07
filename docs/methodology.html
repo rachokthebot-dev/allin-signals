@@ -1,0 +1,99 @@
+<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>All-In signals · methodology</title><style>
+:root{color-scheme:light dark;--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--line:#e1e0d9;
+--ring:rgba(11,11,11,.10);--long:#2a78d6;--short:#eb6834;--good:#006300;--bad:#b42318;--act:#0ca30c;--watch:#fab219}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--line:#2c2c2a;
+--ring:rgba(255,255,255,.10);--long:#3987e5;--short:#d95926;--good:#0ca30c;--bad:#e66767}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 20px 60px} a{color:var(--ink2)}
+h1{font-size:22px;margin:4px 0} h2{font-size:17px;margin:0 0 8px}
+.sub,.muted{color:var(--ink2);font-size:14px} .muted{color:var(--muted);font-size:13px}
+section{background:var(--card);border:1px solid var(--ring);border-radius:12px;padding:16px 18px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink2);font-weight:600} td.num{text-align:right;font-variant-numeric:tabular-nums}
+.long{color:var(--long);font-weight:600} .short{color:var(--short);font-weight:600}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+tr.Act td:first-child{box-shadow:inset 3px 0 0 var(--act)} tr.Watch td:first-child{box-shadow:inset 3px 0 0 var(--watch)}
+.q{color:var(--ink2);font-style:italic} .pager{display:flex;justify-content:space-between;font-size:14px}
+.banner{border:1px solid var(--ring);border-left:4px solid var(--watch);border-radius:8px;padding:8px 12px;font-size:14px}
+nav.top{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}section ul{padding-left:20px} section li{margin:6px 0}</style></head><body><main><nav class='top'><a href='index.html'>Portfolios</a><a href='weeks/index.html'>Weekly decisions</a><a href='quotes.html'>Quotes</a><a href='methodology.html'>Methodology</a><a href='https://github.com/rachokthebot-dev/allin-signals'>Code</a></nav><h1>Methodology</h1>
+<p class='sub'>How the podcast's predictions become a portfolio, how we test whether they actually work, and how the
+AI models doing the reading compare.</p>
+
+<section><h2>1. The question</h2><p>The All-In hosts often talk about where markets are heading: software stocks will
+rebound, chips are overpriced, rates will fall. Are those calls better than chance, and better than just owning the
+S&amp;P 500? We test every call, not just the memorable ones, because remembering only the hits makes anyone look prescient.</p></section>
+
+<section><h2>2. From audio to calls</h2><ul>
+<li><b>Episodes:</b> every weekly episode since December 2023 (137 so far). Interviews and specials are excluded.</li>
+<li><b>Transcription:</b> the audio is transcribed on a local computer (OpenAI's open Whisper model), and a second
+model (pyannote) separates the speakers so each sentence is attributed to the right person.</li>
+<li><b>Extraction:</b> an AI model (Claude, from Anthropic) reads each transcript and lists every concrete,
+testable market call: who said it, which way (beats or lags the market), which stock or sector, how confident they
+sounded, and how the other hosts reacted. To avoid hindsight it never sees the episode's date or title, and it
+never judges whether a call worked. Prices do that. So far: 409 distinct calls.</li>
+<li><b>Instruments:</b> sector calls map to a fixed list of 34 sector ETFs (software → IGV, chips → SMH, …),
+written before any testing and never changed. Calls on one company use its stock.</li></ul></section>
+
+<section><h2>3. Rating each call on the day</h2>
+<p>Each call gets a score using only what was known on the day it was made:</p>
+<table><tr><th>Ingredient</th><th>What it captures</th></tr>
+<tr><td>Speaker's track record</td><td>How that person's past calls in the same area (tech, macro, energy…) did,
+counting only calls whose time horizon had already run out, shrunk toward zero when there are few.</td></tr>
+<tr><td>Contrarian</td><td>A bonus for going against the last three months' trend (buying after a fall).</td></tr>
+<tr><td>Conviction &amp; specificity</td><td>"I'm buying" counts more than "might"; a named stock more than a vague theme.</td></tr>
+<tr><td>Other hosts &amp; conflicts</td><td>Whether the others agreed, and whether the speaker said they own it.</td></tr></table>
+<p>The weights were tuned on December 2023 to December 2024 only. Calls in the top 20% of that period's scores are
+<b>Act</b> (they go into the portfolio); the next 20% are <b>Watch</b>.</p></section>
+
+<section><h2>4. The portfolios</h2><ul>
+<li><b>Core plus tilts:</b> the portfolio is 100% S&amp;P 500 (SPY). Each Act call becomes a small tilt: up to 10% for a
+"will beat the market" call (paid for by holding less SPY) and up to 5% for a "will lag" call (short the stock, hold
+more SPY). So the portfolio beats the S&amp;P 500 exactly when the calls are right.</li>
+<li><b>Market-wide calls</b> (the whole market, bonds, the dollar) are bets against cash, so they raise or lower total exposure.</li>
+<li><b>Rules, applied the same way every week:</b> enter at Monday's open after the episode; exit at the call's stated
+horizon (6 months by default); exit early if the same speaker reverses or a later top-rated call disagrees; extend if
+the speaker repeats it; stop out if it falls behind the market by more than twice its usual swing. At most 15 calls at once.</li>
+<li><b>Started a year ago</b> replays these rules week by week from 2025-12-01: +16.5% vs the S&amp;P 500's
++8.2%. <b>Start today</b> holds the suggestions from the latest episode.</li></ul></section>
+
+<section><h2>5. Does it really work? The strict test</h2>
+<p>A good-looking backtest can be luck or hindsight, so the rules were frozen and fingerprinted (a SHA-256 hash, emailed
+to have an outside timestamp) before testing on 2025 calls that the tuning never saw. The top-rated calls had to pass all three:</p>
+<table><tr><th>Check</th><th>Result</th><th>Needed</th></tr>
+<tr><td>Beat the market</td><td>+9.2%/yr, 71% right, 21 calls; chance it's luck p = 0.13</td><td>&gt; +5%/yr, &gt; 55%, p &lt; 0.05</td></tr>
+<tr><td>Beat random guessing</td><td>beat 84% of 1,000 portfolios with the same calls but random directions</td><td>beat 95%</td></tr>
+<tr><td>Skill, not just tech exposure</td><td>+9.9%/yr after removing Big Tech, chip and momentum exposure; p = 0.14</td><td>&gt; 0, p &lt; 0.05</td></tr></table>
+<p><b>Verdict: not passed.</b> The calls point the right way, but 21 calls are too few to rule
+out luck, so this site shows ideas, not advice. Each month the same test runs on calls made after the freeze; if they pass,
+the site switches to trade suggestions. Technical detail and all assumption tests: <a href='evidence.html'>evidence report</a>.</p></section>
+
+<section><h2>6. Which AI should read the transcripts? Local models vs Claude</h2>
+<p>Reading a 90-minute transcript (about 25,000 words) and pulling out every call is the step that needs real judgment.
+We compared free models running on a 32 GB Mac mini with Claude on the same 5 episodes, same instructions and same
+output format. The reference is the Claude model used in production (Anthropic's mid-size model). A larger
+Claude model acted as a blinded judge: it saw two extractions labelled A and B in random order and scored them 1–10.</p>
+<table><tr><th>Model</th><th>Valid output</th><th>Minutes / episode</th><th>Calls found</th><th>Calls testable</th>
+<th>Insights</th><th>Quotes really in transcript</th><th>Judge preferred it</th></tr><tr><td>Claude, larger model</td><td class='num'>5/5</td><td class='num'>0.6</td><td class='num'>7.2 <span class='muted'>vs 7.2</span></td><td class='num'>6.4 <span class='muted'>vs 6.4</span></td><td class='num'>7.6 <span class='muted'>vs 7.6</span></td><td class='num'>100%</td><td class='num'>2/5 (1 ties)</td></tr><tr><td>Gemma 4 31B (local)</td><td class='num'>5/5</td><td class='num'>16.3</td><td class='num'>5.6 <span class='muted'>vs 7.0</span></td><td class='num'>5.4 <span class='muted'>vs 6.8</span></td><td class='num'>6.2 <span class='muted'>vs 8.0</span></td><td class='num'>88%</td><td class='num'>0/5</td></tr><tr><td>Qwen3.8 27B (local)</td><td class='num'>5/5</td><td class='num'>10.0</td><td class='num'>4.4 <span class='muted'>vs 7.6</span></td><td class='num'>5.8 <span class='muted'>vs 6.4</span></td><td class='num'>6.2 <span class='muted'>vs 8.0</span></td><td class='num'>89%</td><td class='num'>0/5</td></tr><tr><td>Gemma 4 26B (local)</td><td class='num'>5/5</td><td class='num'>3.1</td><td class='num'>5.0 <span class='muted'>vs 7.0</span></td><td class='num'>4.2 <span class='muted'>vs 6.2</span></td><td class='num'>5.0 <span class='muted'>vs 8.0</span></td><td class='num'>90%</td><td class='num'>0/5</td></tr><tr><td>Inkling 2 Mini (local)</td><td class='num'>2/5</td><td class='num'>12.9</td><td class='num'>2.0 <span class='muted'>vs 7.5</span></td><td class='num'>2.5 <span class='muted'>vs 7.0</span></td><td class='num'>2.5 <span class='muted'>vs 8.5</span></td><td class='num'>36%</td><td class='num'>0/2</td></tr>
+<tr><td>Claude, mid-size (production reference)</td><td class='num'>5/5</td><td class='num'>~0.5</td><td colspan='5' class='muted'>reference: its scores appear after "vs" in each row</td></tr></table>
+<p class='muted'>Scores are the judge's 1–10 ratings, the model's score vs the reference's in the same comparison.
+"Quotes really in transcript" checks mechanically whether each quoted line appears in the transcript, which catches
+made-up quotes. One caveat: the judge is itself a Claude model, so the row comparing the two Claude models may favour its own family.</p>
+<p><b>What we learned:</b> none of the local models matched Claude. The best, Gemma 4 31B, attributes speakers
+well but finds only about a third of the calls and needs about 16 minutes per episode on this computer, because the
+model plus a long transcript doesn't fit in 32 GB of memory. Inkling 2 Mini often failed to produce valid output and
+sometimes invented quotes. Among the Claude models, the larger one did no better than the mid-size production
+model (2 wins, 2 losses, 1 tie, identical average scores), so the faster, cheaper mid-size model stays the reader.</p></section>
+
+<section><h2>7. Could the AI be cheating with hindsight?</h2>
+<p>Claude's training data runs past 2025, so it might unconsciously pick out calls that later turned out right. To
+check, a model with different training (Gemma 4 31B) re-read 10 episodes, and we compared calls only Claude found with
+calls both found.
+Only 13 of those calls had finished their horizon: Claude-only calls were right 50% of the time vs 33% for calls both found (p = 0.56).
+That is too few to tell, so the result is <b>inconclusive</b>. Details: <a href='audit.html'>extraction audit</a>.</p></section>
+
+<section><h2>8. Limitations</h2><ul>
+<li>Small numbers: a few dozen top-rated calls per year. Single big winners can dominate.</li>
+<li>The weights were tuned on 2024, so the first year of any longer replay is partly in-sample.</li>
+<li>Paper results ignore trading costs, taxes and the margin needed for short positions.</li>
+<li>The AI reader can misattribute or miss calls. Every call and quote links back to its episode in the weekly pages.</li></ul></section>
+<p class='muted'>Paper trading only, not investment advice. Calls are extracted by Claude from public All-In podcast episodes (short quotes for reference, with attribution); prices from Yahoo.</p></main></body></html>

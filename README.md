@@ -4,7 +4,14 @@ Does the All-In podcast spot market moves early? This project transcribes every 
 extracts the market calls the hosts and guests make, scores each call using only what was known on
 the day, runs paper portfolios on the highest-scored calls, and benchmarks everything against the S&P 500.
 
-**Site:** https://rachokthebot-dev.github.io/allin-signals/ (dashboard, weekly decision log, evidence report, extraction audit)
+**Site:** https://rachokthebot-dev.github.io/allin-signals/
+
+- **Portfolios:** two paper portfolios vs the S&P 500, *started a year ago* and *start today* (last episode's
+  calls), with every call marked on the chart and ranked by how much it moved the result
+- **Weekly decisions:** one page per episode: the calls, their ratings, what each portfolio did and why
+- **Quotes:** notable lines from the last year, filterable by speaker
+- **Methodology:** the full method, the strict out-of-sample test, and a comparison of local AI models with Claude
+- Technical: evidence report (all assumption tests) and the extraction-bias audit
 
 > Paper trading only, not investment advice. Episodes are public; this repo publishes short attributed
 > quotes for reference, never transcripts or audio.
@@ -26,9 +33,9 @@ the day, runs paper portfolios on the highest-scored calls, and benchmarks every
    - **Stop:** falling behind SPY by more than 2× the 3-month volatility relative to SPY closes it.
    - **Limits:** long ≤ 10% and short ≤ 5% per position, ≤ 15 open. Every skipped Act call is logged with a reason.
 6. **Two portfolios, built as SPY core + tilts**: each is 100% SPY plus every open call as an over- or
-   underweight vs SPY. So a book beats SPY exactly when the calls add value. *Since Dec 2023* is replayed
-   week by week from the oldest episode in scope; *From Dec 4, 2026* is live from the first episode after
-   launch. The same positions held alone (rest in cash) are shown as "without SPY core" for comparison.
+   underweight vs SPY. So a book beats SPY exactly when the calls add value. *Started a year ago* is
+   replayed week by week from Dec 1, 2025; *Start today* holds the latest episode's calls from the next
+   Monday's open. The same positions held alone (rest in cash) are shown as "without SPY core" for comparison.
    Whole-market, rates and dollar calls are bets against cash, so they change total exposure instead
    (a bullish market call lifts SPY above 100%). The dashboard shows the live split: SPY core, long
    calls, short calls, net exposure.

@@ -118,7 +118,8 @@ def recent_episodes(con, cuts, n=6):
     return out
 
 
-BOOK_LABELS = {"inception": "Since Dec 2023 (replayed weekly)", "live": "From Dec 4, 2026 (live)",
+BOOK_LABELS = {"inception": "Since Dec 2023 (replayed weekly)", "live": "Start today",
+               "year": "Started a year ago",
                "backtest": "Held-out replay (2025→)"}
 
 
