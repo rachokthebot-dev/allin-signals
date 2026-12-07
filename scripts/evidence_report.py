@@ -68,7 +68,8 @@ def stats(group):
 
 def main():
     con = db.connect()
-    rows = [dict(r) for r in score.primary(con) if r["published"] >= ANALYSIS_START]
+    # calls from the latest episode have no outcome yet (entry at the next open): leave them out here
+    rows = [dict(r) for r in score.primary(con) if r["published"] >= ANALYSIS_START and r["excess"] is not None]
     exa = score.ex_ante([r for r in score.primary(con)], load_params())
     for r in rows:
         r["ex_ante"] = exa.get(r["id"])
