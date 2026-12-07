@@ -178,28 +178,68 @@ def gate_note(gate, year):
 
 
 def quotes_page(qs):
+    from .categorize import CATEGORIES, OTHER
+    cats = [c for c in CATEGORIES + [OTHER] if any(q["category"] == c for q in qs)]
+    slot = {c: i + 1 for i, c in enumerate(CATEGORIES)}               # fixed order -> fixed color, never cycled
     speakers = sorted({q["speaker"] for q in qs if q["speaker"]}, key=lambda x: -sum(q["speaker"] == x for q in qs))
-    chips = "".join(f"<button data-s='{e(x)}'>{e(x)}</button>" for x in speakers[:8])
+    initials = lambda n: "".join(w[0] for w in (n or "?").split()[:2]).upper()
+    chips = [f"<button class='chip' data-c='' aria-pressed='true'><span>All</span><b>{len(qs)}</b></button>"]
+    chips += [f"<button class='chip' data-c='{e(c)}' aria-pressed='false'><i class='dot c{slot.get(c, 0)}'></i>"
+              f"<span>{e(c)}</span><b>{sum(q['category'] == c for q in qs)}</b></button>" for c in cats]
+    opts = "".join(f"<option>{e(x)}</option>" for x in speakers)
     items, month = [], None
     for q in qs:
         m = q["date"][:7]
         if m != month:
             month = m
-            items.append(f"<h2>{dt.date.fromisoformat(q['date']).strftime('%B %Y')}</h2>")
-        items.append(f"<blockquote data-s='{e(q['speaker'])}'><p>“{e(q['text'])}”</p><footer>{e(q['speaker'])} · "
-                     f"<a href='weeks/{e(q['date'])}.html'>{e(q['episode'])}</a> · {e(q['date'])}</footer></blockquote>")
+            items.append(f"</div><h2 class='month'>{dt.date.fromisoformat(q['date']).strftime('%B %Y')}</h2><div class='grid'>")
+        c = q["category"]
+        items.append(
+            f"<article class='card' data-c='{e(c)}' data-s='{e(q['speaker'])}'><i class='bar c{slot.get(c, 0)}'></i>"
+            f"<div class='meta'><span class='tag'><i class='dot c{slot.get(c, 0)}'></i>{e(c)}</span>"
+            f"<span>{dt.date.fromisoformat(q['date']).strftime('%b %d')}</span></div>"
+            f"<div class='qm' aria-hidden='true'>&ldquo;</div><blockquote>{e(q['text'])}</blockquote>"
+            f"<div class='who'><span class='avatar'>{e(initials(q['speaker']))}</span><div><b>{e(q['speaker'])}</b>"
+            f"<a href='weeks/{e(q['date'])}.html'>{e(q['episode'])}</a></div></div></article>")
+    grid = "".join(items)[len("</div>"):] + "</div>"
     css = CSS + """nav.top{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}
-blockquote{margin:0 0 12px;padding:12px 16px;background:var(--card);border:1px solid var(--ring);border-radius:12px}
-blockquote p{margin:0;font-size:17px;line-height:1.5} blockquote footer{color:var(--ink2);font-size:13px;margin-top:6px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px} .chips button{font:inherit;font-size:13px;border:1px solid var(--ring);
-background:var(--card);color:var(--ink2);border-radius:999px;padding:4px 12px;cursor:pointer} .chips button[aria-pressed=true]{color:var(--ink);font-weight:600;background:var(--line)}"""
-    js = """<script>const bs=[...document.querySelectorAll('.chips button')];bs.forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';
-bs.forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',String(on));
-document.querySelectorAll('blockquote').forEach(q=>q.style.display=!on||q.dataset.s===b.dataset.s?'':'none');
-document.querySelectorAll('main h2').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName==='BLOCKQUOTE'){if(n.style.display!=='none')any=true;n=n.nextElementSibling}h.style.display=any?'':'none'})});</script>"""
+:root{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;--c5:#e87ba4;--c6:#008300;--c7:#6250d6;--c0:#898781}
+@media (prefers-color-scheme:dark){:root{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--c6:#0ca30c;--c7:#9085e9}}
+.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4)}.c5{background:var(--c5)}.c6{background:var(--c6)}.c7{background:var(--c7)}.c0{background:var(--c0)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 6px}
+.chip{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;border:1px solid var(--ring);background:var(--card);
+ color:var(--ink2);border-radius:999px;padding:5px 12px;cursor:pointer} .chip b{font-weight:600;color:var(--muted)}
+.chip[aria-pressed=true]{color:var(--ink);border-color:var(--ink2);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+select{font:inherit;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--ring);background:var(--card);color:var(--ink2)}
+h2.month{font-size:15px;color:var(--ink2);font-weight:600;margin:26px 0 10px;letter-spacing:.02em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{position:relative;background:var(--card);border:1px solid var(--ring);border-radius:14px;padding:16px 18px 14px 22px;
+ display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.card .bar{position:absolute;left:0;top:0;bottom:0;width:5px}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-weight:600}
+blockquote{margin:0;font-size:17px;line-height:1.5}
+.qm{font-family:Georgia,serif;font-size:44px;line-height:.5;height:16px;color:var(--muted);opacity:.55;margin-top:4px}
+.who{display:flex;gap:10px;align-items:center;margin-top:auto;font-size:13px} .who b{display:block;font-weight:600}
+.who a{color:var(--muted);text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.who a:hover{text-decoration:underline}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--line);color:var(--ink2);display:grid;place-items:center;font-weight:650;font-size:12px;flex:none}
+.count{color:var(--muted);font-size:13px;margin:4px 0 0}"""
+    js = """<script>
+let cat='', spk='';
+const apply=()=>{let n=0;document.querySelectorAll('.card').forEach(c=>{const on=(!cat||c.dataset.c===cat)&&(!spk||c.dataset.s===spk);c.style.display=on?'':'none';n+=on});
+ document.querySelectorAll('h2.month').forEach(h=>{const g=h.nextElementSibling;h.style.display=[...g.children].some(c=>c.style.display!=='none')?'':'none';g.style.display=h.style.display});
+ document.getElementById('count').textContent=n+' quote'+(n===1?'':'s');};
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed','false'));
+ b.setAttribute('aria-pressed','true');cat=b.dataset.c;apply();});
+document.getElementById('spk').onchange=e=>{spk=e.target.value;apply();};apply();
+</script>"""
     body = (f"{NAV}<h1>Notable quotes</h1><p class='sub'>The most memorable lines from each weekly episode over the last "
-            f"year, picked out by the AI model when it reads the transcript. Filter by speaker:</p>"
-            f"<div class='chips'>{chips}</div>{''.join(items)}{js}")
+            f"year, picked out and sorted into topics by the AI model that reads the transcripts.</p>"
+            f"<div class='filters'>{''.join(chips)}</div>"
+            f"<div class='filters'><select id='spk' aria-label='Speaker'><option value=''>All speakers</option>{opts}</select>"
+            f"<span class='count' id='count'></span></div>{grid}{js}")
     return page("All-In signals · quotes", body).replace(f"<style>{CSS}</style>", f"<style>{css}</style>")
 
 
@@ -336,6 +376,8 @@ def build(con, today: dt.date | None = None) -> Path:
             "latest": {"date": latest["published"], "title": latest["title"]}}
     tpl = (Path(__file__).with_name("site_index.html")).read_text()
     (DOCS / "index.html").write_text(tpl.replace("/*DATA*/null", json.dumps(data, default=float).replace("</", "<\\/")))
+    from . import categorize
+    categorize.categorize(con, portfolio.YEAR_START)           # new quotes only; failure leaves them as "Other"
     (DOCS / "quotes.html").write_text(quotes_page(public.quotes(con, portfolio.YEAR_START)))
     (DOCS / "methodology.html").write_text(methodology_page(con, gate, books, public.model_comparison()))
     ev = sorted((ROOT / "data" / "reports").glob("evidence-*.html"))

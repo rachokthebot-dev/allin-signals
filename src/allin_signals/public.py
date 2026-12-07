@@ -79,10 +79,11 @@ def book_view(con, px, book, today):
 
 def quotes(con, since):
     out = []
-    for r in con.execute("SELECT n.text, n.speaker, n.ts, e.published, e.title FROM notes n JOIN episodes e ON e.id=n.episode_id"
+    for r in con.execute("SELECT n.text, n.speaker, n.ts, n.category, e.published, e.title FROM notes n JOIN episodes e ON e.id=n.episode_id"
                          " WHERE n.kind='quote' AND e.is_weekly=1 AND e.published>=? ORDER BY e.published DESC, n.ts",
                          (since,)):
-        out.append({"text": r["text"], "speaker": r["speaker"], "ts": r["ts"], "date": r["published"], "episode": r["title"]})
+        out.append({"text": r["text"], "speaker": r["speaker"], "ts": r["ts"], "date": r["published"], "episode": r["title"],
+                    "category": r["category"] or "Other"})
     return out
 
 
