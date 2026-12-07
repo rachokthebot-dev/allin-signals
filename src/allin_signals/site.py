@@ -80,7 +80,7 @@ def side(s):
 
 def page(title, body):
     return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' "
-            f"content='width=device-width, initial-scale=1'><title>{e(title)}</title><style>{CSS}</style></head>"
+            f"content='width=device-width, initial-scale=1'><link rel='icon' href='data:,'><title>{e(title)}</title><style>{CSS}</style></head>"
             f"<body><main>{body}<p class='muted'>{e(DISCLAIMER)}</p></main></body></html>")
 
 

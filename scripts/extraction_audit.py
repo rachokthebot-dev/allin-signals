@@ -132,7 +132,7 @@ That is roughly 11 hours of local compute, best run overnight.</p></section>
            "@media (prefers-color-scheme:dark){body{background:#0d0d0d;color:#f0efec}section{background:#1a1a19;border-color:rgba(255,255,255,.1)}"
            "td,th{border-color:#2c2c2a}.sub,.muted,a{color:#c3c2b7}}")
     (ROOT / "docs" / "audit.html").write_text(f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' "
-        f"content='width=device-width, initial-scale=1'><title>All-In signals · extraction audit</title><style>{css}</style></head>"
+        f"content='width=device-width, initial-scale=1'><link rel='icon' href='data:,'><title>All-In signals · extraction audit</title><style>{css}</style></head>"
         f"<body>{body}<p class='muted'>Paper research, not investment advice.</p></body></html>")
     print(ROOT / "docs" / "audit.html")
 
