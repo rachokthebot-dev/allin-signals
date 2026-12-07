@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from . import market
-from .config import BENCHMARK, EXCLUDED_TICKERS, TRAIN_END, themes
+from .config import ANALYSIS_START, BENCHMARK, EXCLUDED_TICKERS, TRAIN_END, themes
 from .score import BORROW
 
 LONG_CAP, SHORT_CAP, MAX_OPEN, GROSS_MAX = 0.10, 0.05, 15, 1.0
@@ -35,9 +35,11 @@ BOOK_STARTS = {"inception": INCEPTION_START, "backtest": BACKTEST_START, "live":
 
 
 def threshold(con) -> float:
+    """Act threshold: 80th percentile of scores in the tuning window (same window as the gate and dashboard)."""
     v = [r[0] for r in con.execute(
         "SELECT c.ex_ante FROM claims c JOIN episodes e ON e.id=c.episode_id"
-        " WHERE c.first_claim_id IS NULL AND c.ex_ante IS NOT NULL AND e.published<=?", (TRAIN_END,))]
+        " WHERE c.first_claim_id IS NULL AND c.ex_ante IS NOT NULL AND e.published BETWEEN ? AND ?",
+        (ANALYSIS_START, TRAIN_END))]
     return float(np.percentile(v, 80)) if v else float("inf")
 
 

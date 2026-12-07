@@ -200,17 +200,31 @@ def cmd_alert(args):
     for b in ("inception", "live"):
         portfolio.run(con, b)
     today = dt.date.today()
-    subject, _ = report.build(con, today)
-    res = mailer.send(subject, DATA / "reports" / f"{today.isoformat()}.html")
-    print("email:", res)
     latest = max(e["published"] for e in eps)
-    cmd_site(argparse.Namespace(publish=True, message=f"Week of {latest}: {len(eps)} new episode(s)"))
+    try:                                       # publish first so the email's links work; never fatal
+        cmd_site(argparse.Namespace(publish=True, message=f"Week of {latest}: {len(eps)} new episode(s)"))
+    except Exception:
+        traceback.print_exc()
+    ids = [e["id"] for e in eps]
+    already = con.execute(f"SELECT 1 FROM emails WHERE episode_id IN ({','.join('?' * len(ids))})", ids).fetchone()
+    if already:
+        print("email already sent for this episode; not sending again")
+        res = {"sent": True}
+    else:
+        subject, _ = report.build(con, today)
+        res = mailer.send(subject, DATA / "reports" / f"{today.isoformat()}.html")
+        print("email:", res)
+    if res.get("sent"):                        # record at once: nothing after this may cause a resend
+        stamp = dt.datetime.now().isoformat(timespec="minutes")
+        con.executemany("INSERT OR IGNORE INTO alerts VALUES (?,?)", [(i, stamp) for i in ids])
+        con.execute("INSERT OR IGNORE INTO emails VALUES (?,?,?)", (stamp, latest_id(eps), res.get("id")))
+        con.commit()
     sms = report.imessage_summary(con, today) + f"\nDashboard: {SITE_URL}\nThis week: {SITE_URL}weeks/{latest}.html"
     print("imessage:", mailer.imessage(sms))
-    if res.get("sent"):
-        con.executemany("INSERT OR IGNORE INTO alerts VALUES (?,?)",
-                        [(e["id"], dt.datetime.now().isoformat(timespec="minutes")) for e in eps])
-        con.commit()
+
+
+def latest_id(eps):
+    return max(eps, key=lambda e: e["published"])["id"]
 
 
 def cmd_preregister(args):

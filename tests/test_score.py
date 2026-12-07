@@ -173,3 +173,11 @@ def test_ex_ante_explanation_multiplies_back_to_the_score():
     recomputed = (w["base"] + w["track"]) * w["contrarian"] * w["conviction_w"] * w["specificity_w"] \
         * w["reaction_w"] * w["stake_w"]
     assert recomputed == pytest.approx(s[2], rel=1e-3)
+
+
+def test_call_without_an_entry_price_yet_still_gets_pre_call_features():
+    _, px = two_legs(pre_end=70, post_end=84)                       # 30% drop into early Jan 2024
+    trimmed = FakePrices({k: v[v.index <= "2024-01-05"] for k, v in px.by.items()})   # Friday; no Monday yet
+    m = score.measure(trimmed, "X", "SPY", "2024-01-05", 12, "long", dt.date(2024, 1, 6))
+    assert m is not None and m["excess"] is None and m["matured"] == 0
+    assert m["contrarian"] > 1.5                                    # bought after a big drop: contrarian

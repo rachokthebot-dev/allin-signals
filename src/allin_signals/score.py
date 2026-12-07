@@ -100,13 +100,13 @@ def measure(px: market.Prices, inst: str, bench: str, published: str, horizon: i
     sign = 1 if direction == "long" else -1
     e_day = market.entry_date(published)
     e_date, e_px = px.first_open_on_or_after(inst, e_day)
-    if e_date is None:
-        return None
     due = market.add_months(e_day, horizon)
     matured = due <= today
-    x_date, x_px = px.close_on_or_before(inst, min(due, today))
-    if x_date is None or x_date <= e_date:
-        return None
+    x_date, x_px = (px.close_on_or_before(inst, min(due, today)) if e_date is not None else (None, None))
+    if e_date is None or x_date is None or x_date <= e_date:
+        # Not traded yet (e.g. an episode out on Friday, entry Monday): pre-call features only,
+        # so the call can still be scored on the day. Outcome fields stay empty.
+        return pre_call(px, inst, bench, published, sign, e_day)
     years = max((x_date - e_date).days / 365.25, 1 / 52)
 
     def ret(t):
@@ -147,6 +147,22 @@ def measure(px: market.Prices, inst: str, bench: str, published: str, horizon: i
                 contrarian=contrarian, lead=lead, z=z, matured=int(matured), years=years)
 
 
+def pre_call(px, inst, bench, published, sign, e_day) -> dict | None:
+    pub = dt.date.fromisoformat(published)
+    hist = px.closes(inst, pub - dt.timedelta(days=365), pub)
+    if len(hist) < 60:
+        return None
+    back = px.closes(inst, pub - dt.timedelta(days=91), pub)
+    trail = back.iloc[-1] / back.iloc[0] - 1
+    if bench != "CASH":
+        bb = px.closes(bench, pub - dt.timedelta(days=91), pub)
+        trail -= bb.iloc[-1] / bb.iloc[0] - 1
+    return dict(entry_date=e_day.isoformat(), exit_date=None, ret=None, bench_ret=None, excess=None,
+                trailing_3m=trail, drawdown=hist.iloc[-1] / hist.max() - 1,
+                contrarian=1 + min(max(-sign * trail / CONTRARIAN_FULL, 0), 1),
+                lead=None, z=None, matured=0, years=None)
+
+
 def realize(con, today: dt.date | None = None):
     today = today or dt.date.today()
     claims = con.execute("SELECT c.*, e.published FROM claims c JOIN episodes e ON e.id=c.episode_id"
@@ -161,8 +177,8 @@ def realize(con, today: dt.date | None = None):
             m = measure(px, inst, bench, c["published"], c["horizon_months"], c["direction"], today)
             if not m:
                 continue
-            score = (m["z"] * (m["contrarian"]) * CONVICTION_W[c["conviction"]]
-                     * SPECIFICITY_W[c["specificity"]])
+            score = None if m["z"] is None else (m["z"] * (m["contrarian"]) * CONVICTION_W[c["conviction"]]
+                                                  * SPECIFICITY_W[c["specificity"]])
             rows.append((c["id"], inst, kind, m["entry_date"], m["exit_date"], m["ret"],
                          m["bench_ret"], m["excess"], m["trailing_3m"], m["drawdown"],
                          m["contrarian"], m["lead"], m["z"], score, m["matured"]))

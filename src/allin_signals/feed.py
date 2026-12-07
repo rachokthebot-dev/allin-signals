@@ -1,3 +1,4 @@
+import datetime as dt
 import re
 import time
 
@@ -24,6 +25,14 @@ def rule(title: str, minutes: float) -> bool | None:
     if re.match(r"E\d+\b", title) and "conversation with" not in title:
         return True
     return None
+
+
+def fallback_weekly(r) -> bool:
+    """When Claude can't classify: weekly shows run 70+ min, drop Thu-Sun, and aren't interviews."""
+    t = r["title"]
+    day = dt.date.fromisoformat(r["published"]).weekday()
+    interview = bool(re.match(r"^[A-Z][\w.'&-]*(?: [A-Z&][\w.'&-]*){0,3}(?::| on )", t)) or "conversation with" in t
+    return r["duration_min"] >= 70 and day in (3, 4, 5, 6) and not interview
 
 
 CLASSIFY_PROMPT = """You classify episodes of the All-In podcast.
@@ -59,7 +68,11 @@ def classify(con) -> int:
     idx = {str(i): r["id"] for i, r in enumerate(rows)}
     listing = "\n".join(f"{i}\t{r['published']}\t{r['duration_min']:.0f}\t{r['title']}"
                         for i, r in enumerate(rows))
-    out = llm.ask(CLASSIFY_PROMPT.format(rows=listing), SCHEMA)
+    try:
+        out = llm.ask(CLASSIFY_PROMPT.format(rows=listing), SCHEMA)
+    except llm.LLMError as err:                  # e.g. usage limit: fall back to rules, never block an alert
+        print(f"classify: Claude unavailable ({str(err)[:80]}); using rules")
+        out = {"episodes": [{"id": i, "weekly": fallback_weekly(r)} for i, r in zip(idx, rows)]}
     for e in out["episodes"]:
         if e["id"] in idx:
             con.execute("UPDATE episodes SET is_weekly=? WHERE id=?", (int(e["weekly"]), idx[e["id"]]))

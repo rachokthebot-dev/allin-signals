@@ -26,3 +26,23 @@ def test_unnumbered_long_titles_go_to_claude():
 def test_minutes():
     assert _minutes("01:16:41") == 76 + 41 / 60
     assert _minutes("53:28") == 53 + 28 / 60
+
+
+def test_fallback_weekly_when_claude_is_unavailable():
+    from allin_signals.feed import fallback_weekly
+    assert fallback_weekly({"title": "Jensen Grilled, Nvidia Under Fire, Encryption Panic",
+                            "published": "2026-12-05", "duration_min": 88}) is True
+    assert fallback_weekly({"title": "Eric Weinstein: The State of American Science",
+                            "published": "2026-12-05", "duration_min": 90}) is False
+    assert fallback_weekly({"title": "Topic list", "published": "2026-12-01", "duration_min": 90}) is False  # Tuesday
+
+
+def test_imessage_timeout_is_not_fatal(monkeypatch, tmp_path):
+    import subprocess
+    from allin_signals import mailer
+    (tmp_path / "local.yaml").write_text('imessage_to: "+10000000000"\n')
+    monkeypatch.setattr(mailer, "CONFIG", tmp_path)
+    def hang(*a, **k):
+        raise subprocess.TimeoutExpired(cmd="osascript", timeout=60)
+    monkeypatch.setattr(mailer.subprocess, "run", hang)
+    assert mailer.imessage("hi") is False

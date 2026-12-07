@@ -41,7 +41,11 @@ def imessage(text: str) -> bool:
     script = ('on run argv\n tell application "Messages"\n'
               '  set p to participant (item 1 of argv) of (1st account whose service type = iMessage)\n'
               '  send (item 2 of argv) to p\n end tell\nend run')
-    r = subprocess.run(["osascript", "-e", script, to, text], capture_output=True, text=True, timeout=60)
+    try:
+        r = subprocess.run(["osascript", "-e", script, to, text], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        print("imessage: Messages did not respond (automation permission pending?)")
+        return False
     return r.returncode == 0
 
 
