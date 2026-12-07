@@ -87,20 +87,40 @@ Candidates:
         "type": "object", "required": ["text", "canonical", "type", "keep"],
         "properties": {"text": {"type": "string"}, "canonical": {"type": "string"}, "type": {"enum": TYPES},
                        "keep": {"type": "boolean"}}}}}}
-    out = llm.ask(prompt, schema)
-    mapping = {it["text"].lower(): it for it in out["items"]}
-
+    cache = DATA / "keywords_mapping.json"
+    if cache.exists():
+        out = json.loads(cache.read_text())
+    else:
+        out = llm.ask(prompt, schema)
+        cache.write_text(json.dumps(out, indent=1))
+    # Which words: spaCy + Claude. How often: direct text matching of every variant in every transcript,
+    # because entity detection misses names inconsistently (e.g. found "Anthropic" in 2026 but not 2024).
+    variants = collections.defaultdict(set)
+    types = {}
+    for it in out["items"]:
+        if it["keep"]:
+            variants[it["canonical"]].update({it["text"], it["canonical"]})
+            types.setdefault(it["canonical"], it["type"])
+    patterns = {}
+    for name, vs in variants.items():
+        alts = sorted({v for v in vs if len(v) >= 2}, key=len, reverse=True)
+        if types[name] == "topic":
+            alts = sorted({v.lower() for v in alts} | {v.lower() + "s" for v in alts if not v.endswith("s")}, key=len, reverse=True)
+            patterns[name] = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(a) for a in alts) + r")(?![\w-])", re.I)
+        else:   # names: exact capitalisation (Whisper capitalises names), so "apple"/"slack"/"meta" as words don't count
+            patterns[name] = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(a) for a in alts) + r")(?:'s|’s)?(?![\w-])")
     agg = collections.defaultdict(lambda: {"type": None, "n": 0, "eps": collections.Counter(), "years": collections.Counter(),
                                            "months": collections.Counter()})
     meta = {ep["id"]: ep for ep in eps}
-    for eid, c in per_ep.items():
+    for eid in per_ep:
         ep = meta[eid]
-        for k, n in c.items():
-            m = mapping.get(k.lower())
-            if not m or not m["keep"]:
+        text = " ".join(r[0] for r in con.execute("SELECT text FROM segments WHERE episode_id=? ORDER BY start", (eid,)))
+        for name, pat in patterns.items():
+            n = len(pat.findall(text))
+            if not n:
                 continue
-            a = agg[m["canonical"]]
-            a["type"] = a["type"] or m["type"]
+            a = agg[name]
+            a["type"] = types[name]
             a["n"] += n
             a["eps"][eid] += n
             a["years"][ep["published"][:4]] += n

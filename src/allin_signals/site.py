@@ -322,11 +322,11 @@ if (K) {
   const svg=h("svg:svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":"Word cloud of the most-mentioned keywords"},el);
   const placed=[],cx=W/2,cy=H/2;
   for(const o of words){const fs=minF+(maxF-minF)*Math.sqrt(o.v/mx),wt=o.w.type==="person"?700:o.w.type==="topic"?400:600;
-   meas.font=`${wt} ${fs}px system-ui,-apple-system,sans-serif`;const tw=meas.measureText(o.w.k).width+6,th=fs*1.05;
+   meas.font=`${wt} ${fs}px system-ui,-apple-system,sans-serif`;const tw=meas.measureText(o.w.k).width+8,th=fs*1.18;
    let spot=null;for(let t=0;t<900;t+=0.12){const r=3.2*t,x=cx+r*Math.cos(t)-tw/2,y=cy+r*0.62*Math.sin(t)-th/2;
     if(x<2||y<2||x+tw>W-2||y+th>H-2)continue;if(!placed.some(q=>x<q.x+q.w&&x+tw>q.x&&y<q.y+q.h&&y+th>q.y)){spot={x,y};break}}
    if(!spot)continue;placed.push({x:spot.x,y:spot.y,w:tw,h:th});
-   const t=h("svg:text",{x:spot.x+tw/2,y:spot.y+th*0.78,"text-anchor":"middle",tabindex:"0",class:selW===o.w?"sel":"",
+   const t=h("svg:text",{x:spot.x+tw/2,y:spot.y+th*0.74,"text-anchor":"middle",tabindex:"0",class:selW===o.w?"sel":"",
      style:`font-size:${fs.toFixed(1)}px;font-weight:${wt};fill:var(--${o.w.type})`},svg,o.w.k);
    const tipFn=ev=>show(ev,o.w.k,[[TYPE[o.w.type],"",null],[String(o.w.n),`mentions in ${o.w.episodes} episodes (all years)`,null],[o.v.toFixed(1),`per episode in ${p[1]}`,null]]);
    t.addEventListener("pointermove",tipFn);t.addEventListener("pointerleave",hide);t.addEventListener("focus",()=>{const r=t.getBoundingClientRect();tipFn({clientX:r.right,clientY:r.top})});t.addEventListener("blur",hide);
