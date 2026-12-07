@@ -112,3 +112,51 @@ def model_comparison():
                      "wins": sum(x["winner"] == "local" for x in judged), "ties": sum(x["winner"] == "tie" for x in judged),
                      "n": len(judged), "faithful": (sum(x["quote_faithful_local"] for x in judged) / len(judged)) if judged else None})
     return rows
+
+
+def topics_data(con, since):
+    """Monthly topic mix and keyword counts from quotes, takeaways and discussion topics."""
+    import collections
+    from .categorize import CATEGORIES, OTHER
+    from .config import HOSTS
+    rows = con.execute("SELECT n.kind, n.text, n.speaker, n.category, n.keywords, e.published, e.title FROM notes n"
+                       " JOIN episodes e ON e.id=n.episode_id WHERE e.is_weekly=1 AND e.published>=?"
+                       " AND n.kind IN ('quote','takeaway','attention') ORDER BY e.published", (since,)).fetchall()
+    months = sorted({r["published"][:7] for r in rows})
+    cats = CATEGORIES + [OTHER]
+    mix = {m: {c: 0 for c in cats} for m in months}
+    eps_per_month = collections.Counter(r[0][:7] for r in con.execute(
+        "SELECT published FROM episodes WHERE is_weekly=1 AND status='extracted' AND published>=?", (since,)))
+    # keyword normalisation: case-insensitive, merge plural with singular when both occur, drop hosts' names
+    raw = collections.Counter(k.strip() for r in rows for k in json.loads(r["keywords"] or "[]"))
+    lower = collections.defaultdict(collections.Counter)
+    for k, n in raw.items():
+        lower[k.lower()][k] += n
+    def canon(k):
+        k = k.lower()
+        if k.endswith("s") and k[:-1] in lower:
+            k = k[:-1]
+        return k
+    display = {}
+    for k in lower:
+        c = canon(k)
+        display.setdefault(c, collections.Counter()).update(lower[k])
+    hosts = {h.lower() for h in HOSTS} | {h.split()[-1].lower() for h in HOSTS}
+    kw = collections.defaultdict(lambda: {"n": 0, "months": collections.Counter(), "cats": collections.Counter(), "items": []})
+    for r in rows:
+        cat = r["category"] or OTHER
+        mix[r["published"][:7]][cat] += 1
+        for k in {canon(x) for x in json.loads(r["keywords"] or "[]") if x.strip()}:
+            if k in hosts:
+                continue
+            d = kw[k]
+            d["n"] += 1
+            d["months"][r["published"][:7]] += 1
+            d["cats"][cat] += 1
+            d["items"].append({"kind": r["kind"], "text": r["text"], "speaker": r["speaker"], "date": r["published"],
+                               "episode": r["title"]})
+    top = sorted(((k, d) for k, d in kw.items() if d["n"] >= 3), key=lambda x: -x[1]["n"])[:60]
+    keywords = [{"k": display[k].most_common(1)[0][0], "n": d["n"], "cat": d["cats"].most_common(1)[0][0],
+                 "months": [d["months"].get(m, 0) for m in months], "items": d["items"][-8:][::-1]} for k, d in top]
+    return {"months": months, "categories": cats, "eps": [eps_per_month.get(m, 0) for m in months],
+            "mix": [[mix[m][c] for c in cats] for m in months], "keywords": keywords, "n_items": len(rows)}

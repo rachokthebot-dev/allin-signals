@@ -156,7 +156,7 @@ def weekly_page(con, ep, prev_ep, next_ep, cuts, px, gate):
 
 
 NAV = ("<nav class='top'><a href='index.html'>Portfolios</a><a href='weeks/index.html'>Weekly decisions</a>"
-       "<a href='quotes.html'>Quotes</a><a href='methodology.html'>Methodology</a>"
+       "<a href='quotes.html'>Quotes</a><a href='topics.html'>Topics</a><a href='methodology.html'>Methodology</a>"
        "<a href='https://github.com/rachokthebot-dev/allin-signals'>Code</a></nav>")
 
 
@@ -236,11 +236,98 @@ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{document.querySelec
 document.getElementById('spk').onchange=e=>{spk=e.target.value;apply();};apply();
 </script>"""
     body = (f"{NAV}<h1>Notable quotes</h1><p class='sub'>The most memorable lines from each weekly episode over the last "
-            f"year, picked out and sorted into topics by the AI model that reads the transcripts.</p>"
+            f"year, picked out and sorted into topics by the AI model that reads the transcripts. "
+            f"<a href='topics.html'>See how topics evolve →</a></p>"
             f"<div class='filters'>{''.join(chips)}</div>"
             f"<div class='filters'><select id='spk' aria-label='Speaker'><option value=''>All speakers</option>{opts}</select>"
             f"<span class='count' id='count'></span></div>{grid}{js}")
     return page("All-In signals · quotes", body).replace(f"<style>{CSS}</style>", f"<style>{css}</style>")
+
+
+def topics_page(T):
+    css = CSS + """nav.top{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}
+:root{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;--c5:#e87ba4;--c6:#008300;--c7:#6250d6;--c8:#898781;--grid:#e1e0d9;--axis:#c3c2b7}
+@media (prefers-color-scheme:dark){:root{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--c6:#0ca30c;--c7:#9085e9;--grid:#2c2c2a;--axis:#383835}}
+svg{display:block;overflow:visible} svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.lg{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;border:1px solid var(--ring);background:var(--card);color:var(--ink2);border-radius:999px;padding:4px 11px;cursor:pointer}
+.lg[aria-pressed=true]{color:var(--ink);border-color:var(--ink2);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.cloud{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;line-height:1.25;padding:6px 0}
+.kw{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 4px;border-radius:6px;font-family:inherit;color:var(--ink);cursor:pointer}
+.kw:hover,.kw:focus{background:var(--line);outline:none} .kw[aria-pressed=true]{background:var(--line);box-shadow:inset 0 -2px 0 var(--ink2)}
+.kw.dim{opacity:.25}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px} @media (max-width:760px){.panel{grid-template-columns:1fr}}
+.item{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px} .item .muted{font-size:12px}
+.kind{display:inline-block;font-size:11px;font-weight:600;color:var(--ink2);border:1px solid var(--ring);border-radius:6px;padding:0 6px;margin-right:6px}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--ring);border-radius:8px;padding:8px 10px;font-size:13px;max-width:300px;box-shadow:0 4px 18px rgba(0,0,0,.12);display:none;z-index:9;color:var(--ink)}
+#tip .r{display:flex;gap:8px;align-items:center} #tip .v{font-weight:650;min-width:34px;text-align:right}"""
+    js = r"""<script>
+const T = /*DATA*/null, NS="http://www.w3.org/2000/svg", $=id=>document.getElementById(id);
+const col = i => `var(--c${i+1})`, mon = m => new Date(m+"-15").toLocaleDateString("en-US",{month:"short",year:"2-digit"});
+const cats = T.categories.map((c,i)=>({c,i})).filter(o=>T.mix.some(r=>r[o.i]>0));
+function h(t,a={},p,x){const e=t.startsWith("svg:")?document.createElementNS(NS,t.slice(4)):document.createElement(t);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);if(x!=null)e.textContent=x;if(p)p.appendChild(e);return e}
+const tip=$("tip");function show(ev,title,rows){tip.replaceChildren();h("div",{style:"color:var(--ink2);margin-bottom:4px"},tip,title);
+ for(const[v,k,c]of rows){const r=h("div",{class:"r"},tip);if(c)h("span",{class:"dot",style:`background:${c}`},r);h("span",{class:"v"},r,v);h("span",{style:"color:var(--ink2)"},r,k)}
+ tip.style.display="block";tip.style.left=Math.min(ev.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=Math.min(ev.clientY+14,innerHeight-tip.offsetHeight-8)+"px"}
+const hide=()=>tip.style.display="none";
+let focusCat=null, focusKw=null;
+
+function timeline(){const el=$("timeline");el.replaceChildren();
+ const W=900,H=300,m={l:40,r:12,t:10,b:28},n=T.months.length,X=i=>m.l+i*(W-m.l-m.r)/(n-1),Y=v=>H-m.b-v*(H-m.t-m.b);
+ const svg=h("svg:svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":"Share of conversation by topic, by month"},el);
+ [0,.25,.5,.75,1].forEach(v=>{h("svg:line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"var(--grid)","stroke-width":1},svg);h("svg:text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end"},svg,Math.round(v*100)+"%")});
+ const tot=T.mix.map(r=>r.reduce((a,b)=>a+b,0)||1);let base=T.months.map(()=>0);
+ for(const o of cats){const top=base.map((b,i)=>b+T.mix[i][o.i]/tot[i]);
+  const d="M"+top.map((v,i)=>`${X(i)},${Y(v)}`).join("L")+"L"+base.map((v,i)=>`${X(i)},${Y(v)}`).reverse().join("L")+"Z";
+  h("svg:path",{d,fill:col(o.i),opacity:focusCat===null||focusCat===o.i?(focusCat===null?.85:1):.15,stroke:"var(--card)","stroke-width":1.5},svg);base=top}
+ T.months.forEach((mm,i)=>{h("svg:text",{x:X(i),y:H-8,"text-anchor":"middle"},svg,mon(mm)+(i===n-1&&T.eps[i]<3?" *":""))});
+ const cross=h("svg:line",{y1:m.t,y2:H-m.b,stroke:"var(--ink2)","stroke-width":1,visibility:"hidden"},svg);
+ const hit=h("svg:rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:"transparent"},svg);
+ hit.addEventListener("pointermove",ev=>{const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)*W/b.width,i=Math.max(0,Math.min(n-1,Math.round((x-m.l)/((W-m.l-m.r)/(n-1)))));
+  cross.setAttribute("x1",X(i));cross.setAttribute("x2",X(i));cross.setAttribute("visibility","visible");
+  show(ev,`${mon(T.months[i])} · ${T.eps[i]} episode${T.eps[i]===1?"":"s"} · ${tot[i]} items`,cats.slice().reverse().map(o=>[Math.round(T.mix[i][o.i]/tot[i]*100)+"%",`${o.c} (${T.mix[i][o.i]})`,col(o.i)]))});
+ hit.addEventListener("pointerleave",()=>{cross.setAttribute("visibility","hidden");hide()});}
+
+function legend(){const el=$("legend");el.replaceChildren();
+ for(const o of cats){const b=h("button",{class:"lg","aria-pressed":String(focusCat===o.i)},el);h("span",{class:"dot",style:`background:${col(o.i)}`},b);b.append(o.c);
+  b.onclick=()=>{focusCat=focusCat===o.i?null:o.i;timeline();legend();cloud()}}}
+
+function cloud(){const el=$("cloud");el.replaceChildren();const max=Math.max(...T.keywords.map(k=>k.n));
+ for(const k of T.keywords.slice().sort((a,b)=>a.k.localeCompare(b.k))){const ci=T.categories.indexOf(k.cat);
+  const b=h("button",{class:"kw"+(focusCat!==null&&ci!==focusCat?" dim":""),"aria-pressed":String(focusKw===k),style:`font-size:${13+19*Math.sqrt(k.n/max)}px`},el);
+  h("span",{class:"dot",style:`background:${col(ci)}`},b);b.append(k.k);
+  b.title=`${k.k}: ${k.n} mentions`;b.onclick=()=>{focusKw=k;cloud();detail()}}}
+
+function detail(){const el=$("detail");el.replaceChildren();const k=focusKw;if(!k){h("p",{class:"muted"},el,"Click a keyword to see when it came up and what was said.");return}
+ const ci=T.categories.indexOf(k.cat),wrap=h("div",{class:"panel"},el),left=h("div",{},wrap),right=h("div",{},wrap);
+ h("h3",{style:"margin:0 0 2px"},left,k.k);h("div",{class:"muted"},left,`${k.n} mentions · mostly ${k.cat}`);
+ const W=420,H=170,m={l:26,r:6,t:14,b:24},n=T.months.length,bw=Math.min(22,(W-m.l-m.r)/n-4),mx=Math.max(...k.months,1);
+ const svg=h("svg:svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",role:"img","aria-label":`Mentions of ${k.k} by month`},left);
+ h("svg:line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:"var(--axis)","stroke-width":1},svg);
+ k.months.forEach((v,i)=>{const x=m.l+i*(W-m.l-m.r)/n+((W-m.l-m.r)/n-bw)/2,hgt=v/mx*(H-m.t-m.b);
+  if(v){h("svg:path",{d:`M${x},${H-m.b}V${H-m.b-hgt+Math.min(4,hgt)}q0,-${Math.min(4,hgt)} ${Math.min(4,bw/2)},-${Math.min(4,hgt)}H${x+bw-Math.min(4,bw/2)}q${Math.min(4,bw/2)},0 ${Math.min(4,bw/2)},${Math.min(4,hgt)}V${H-m.b}Z`,fill:col(ci)},svg);
+   h("svg:text",{x:x+bw/2,y:H-m.b-hgt-4,"text-anchor":"middle",style:"fill:var(--ink2)"},svg,v)}
+  if(i%2===0)h("svg:text",{x:x+bw/2,y:H-6,"text-anchor":"middle"},svg,mon(T.months[i]))});
+ h("div",{class:"muted"},right,"Most recent mentions");
+ for(const it of k.items){const d=h("div",{class:"item"},right);h("span",{class:"kind"},d,{quote:"Quote",takeaway:"Takeaway",attention:"Discussed"}[it.kind]);
+  d.append(it.kind==="quote"?`“${it.text}”`:it.text);const f=h("div",{class:"muted"},d);
+  if(it.speaker)f.append(it.speaker+" · ");h("a",{href:`weeks/${it.date}.html`},f,`${it.episode} (${it.date})`)}}
+timeline();legend();cloud();detail();
+</script>"""
+    body = (f"{NAV}<h1>Topics</h1><p class='sub'>What the hosts talk about, and how that changes over time. Based on "
+            f"{T['n_items']} items from the last year's episodes: the topics discussed at length, the key takeaways and "
+            f"the notable quotes, each tagged with a topic and keywords by the AI model that reads the transcripts.</p>"
+            f"<section><h2>How the conversation shifts</h2><div class='muted'>Share of each month's conversation by topic. "
+            f"Hover to see the numbers; click a topic to highlight it (and its keywords below).</div>"
+            f"<div class='legend' id='legend'></div><div id='timeline'></div>"
+            f"<div class='muted'>* partial month: only one episode so far.</div></section>"
+            f"<section><h2>Keyword cloud</h2><div class='muted'>The {len(T['keywords'])} most frequent keywords; size shows "
+            f"how often they came up, the dot their main topic. Click one.</div><div class='cloud' id='cloud'></div></section>"
+            f"<section id='detailsec'><h2>Keyword over time</h2><div id='detail'></div></section>"
+            f"<div id='tip' role='status'></div>"
+            + js.replace("/*DATA*/null", json.dumps(T).replace("</", "<\\/")))
+    return page("All-In signals · topics", body).replace(f"<style>{CSS}</style>", f"<style>{css}</style>")
 
 
 def methodology_page(con, gate, books, models):
@@ -379,6 +466,7 @@ def build(con, today: dt.date | None = None) -> Path:
     from . import categorize
     categorize.categorize(con, portfolio.YEAR_START)           # new quotes only; failure leaves them as "Other"
     (DOCS / "quotes.html").write_text(quotes_page(public.quotes(con, portfolio.YEAR_START)))
+    (DOCS / "topics.html").write_text(topics_page(public.topics_data(con, portfolio.YEAR_START)))
     (DOCS / "methodology.html").write_text(methodology_page(con, gate, books, public.model_comparison()))
     ev = sorted((ROOT / "data" / "reports").glob("evidence-*.html"))
     if ev:

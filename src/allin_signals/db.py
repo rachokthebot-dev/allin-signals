@@ -124,8 +124,10 @@ def connect() -> sqlite3.Connection:
     for col in ("exit_reason", "note", "bench"):        # migrate older databases
         if col not in have:
             con.execute(f"ALTER TABLE positions ADD COLUMN {col} TEXT")
-    if "category" not in {r[1] for r in con.execute("PRAGMA table_info(notes)")}:
-        con.execute("ALTER TABLE notes ADD COLUMN category TEXT")   # quote category (categorize.py)
+    have_notes = {r[1] for r in con.execute("PRAGMA table_info(notes)")}
+    for col in ("category", "keywords"):                        # topic tags (categorize.py)
+        if col not in have_notes:
+            con.execute(f"ALTER TABLE notes ADD COLUMN {col} TEXT")
     if "ex_ante_why" not in {r[1] for r in con.execute("PRAGMA table_info(claims)")}:
         con.execute("ALTER TABLE claims ADD COLUMN ex_ante_why TEXT")
     return con
