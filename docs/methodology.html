@@ -24,13 +24,13 @@ rebound, chips are overpriced, rates will fall. Are those calls better than chan
 S&amp;P 500? We test every call, not just the memorable ones, because remembering only the hits makes anyone look prescient.</p></section>
 
 <section><h2>2. From audio to calls</h2><ul>
-<li><b>Episodes:</b> every weekly episode since December 2023 (137 so far). Interviews and specials are excluded.</li>
+<li><b>Episodes:</b> every weekly episode since December 2023 (138 so far). Interviews and specials are excluded.</li>
 <li><b>Transcription:</b> the audio is transcribed on a local computer (OpenAI's open Whisper model), and a second
 model (pyannote) separates the speakers so each sentence is attributed to the right person.</li>
 <li><b>Extraction:</b> an AI model (Claude, from Anthropic) reads each transcript and lists every concrete,
 testable market call: who said it, which way (beats or lags the market), which stock or sector, how confident they
 sounded, and how the other hosts reacted. To avoid hindsight it never sees the episode's date or title, and it
-never judges whether a call worked. Prices do that. So far: 409 distinct calls.</li>
+never judges whether a call worked. Prices do that. So far: 412 distinct calls.</li>
 <li><b>Instruments:</b> sector calls map to a fixed list of 34 sector ETFs (software → IGV, chips → SMH, …),
 written before any testing and never changed. Calls on one company use its stock.</li></ul></section>
 
@@ -53,8 +53,8 @@ more SPY). So the portfolio beats the S&amp;P 500 exactly when the calls are rig
 <li><b>Rules, applied the same way every week:</b> enter at Monday's open after the episode; exit at the call's stated
 horizon (6 months by default); exit early if the same speaker reverses or a later top-rated call disagrees; extend if
 the speaker repeats it; stop out if it falls behind the market by more than twice its usual swing. At most 15 calls at once.</li>
-<li><b>Started a year ago</b> replays these rules week by week from 2025-12-01: +16.5% vs the S&amp;P 500's
-+8.2%. <b>Start today</b> holds the suggestions from the latest episode.</li></ul></section>
+<li><b>Started a year ago</b> replays these rules week by week from 2025-12-01: +15.5% vs the S&amp;P 500's
++7.6%. <b>Start today</b> holds the suggestions from the latest episode.</li></ul></section>
 
 <section><h2>5. Does it really work? The strict test</h2>
 <p>A good-looking backtest can be luck or hindsight, so the rules were frozen and fingerprinted (a SHA-256 hash, emailed
